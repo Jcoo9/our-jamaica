@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Our Jamaica prototype</title>
-<meta name="claude:search" content="A private, clickable prototype of a Jamaican travel marketplace and media platform. Travelers search and filter fictional member businesses, read a magazine feature, save places to a personal trip planner, register with simulated sign-up and preferences, and send simulated enquiries; a separate presentation area shows a fictional audience dashboard. Deep green, cream and gold editorial design, like a premium travel brand website.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +11,7 @@
 <style>
 :root{color-scheme:light;--g:#0b2a20;--g2:#173f31;--g3:#2b5a46;--cream:#f8f4e9;--paper:#fffdf8;--ink:#14241d;--mute:#56665d;--gold:#c9a24a;--lime:#d6e7a6;--line:#ddd4bf;--sage:#e3eadf;--sea:#2f7f86;--clay:#b5643c;--hib:#b8405a;--sand:#f1dfb3;--serif:"Source Serif 4",Georgia,"Times New Roman",serif;--sans:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:80px}
+html{scroll-padding-top:120px}
 body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.55 var(--sans);overflow-x:clip}
 h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.08;margin:0}
 p{margin:0}
@@ -116,22 +115,25 @@ textarea{min-height:90px}
 .foot .grid>div>button:hover{text-decoration:underline}
 @media(max-width:700px){.foot .grid{grid-template-columns:1fr}}
 main{min-height:60vh}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;font-weight:700;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script><style>
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <button class="logo" data-go="home">Our Jamaica</button>
   <nav class="nav" aria-label="Main" id="nav">
-    <button data-go="find" data-nav="find">Stay, eat &amp; do</button>
-    <button data-go="itineraries" data-nav="itineraries">Itineraries</button>
-    <button data-go="weddings" data-nav="weddings">Weddings</button>
-    <button data-go="events" data-nav="events">Culture &amp; events</button>
-    <button data-go="day" data-nav="day">Day in Jamaica</button>
+    <button data-go="find" data-nav="find">Search</button>
+    <button data-go="itineraries" data-nav="itineraries">Curated trips</button>
     <button data-go="magazine" data-nav="magazine">Magazine</button>
+    <button data-go="day" data-nav="day">Day in Jamaica</button>
+    <button data-go="members" data-nav="members">For members</button>
     <button data-go="advertise" data-nav="advertise">Advertise</button>
   </nav>
   <button class="mybtn" data-go="my" aria-label="My Jamaica">My Jamaica <span id="myN">0</span></button>
-</div></header>
+</div><nav class="catnav" aria-label="Categories"><div class="wrap">
+  <button data-catnav="0">Hotels and resorts</button><button data-catnav="1">Villas and guesthouses</button><button data-catnav="2">Restaurants and bars</button><button data-catnav="3">Beaches</button><button data-catnav="4">Things to do</button><button data-catnav="5">Wellness</button><button data-catnav="6">Family</button><button data-catnav="7">Weddings and honeymoons</button><button data-catnav="8">Transportation</button><button data-catnav="9">Culture and nightlife</button><button data-catnav="10">Magazine</button><button data-catnav="11">My Jamaica</button>
+</div></nav></header>
 <div class="pitch">Pitch prototype · illustrative content</div>
 <main id="app"></main>
 <footer class="foot"><div class="wrap grid">
@@ -139,7 +141,7 @@ main{min-height:60vh}
    <form id="footNews" style="display:flex;gap:8px;margin-top:18px;max-width:420px"><input type="email" id="footEmail" placeholder="Email for travel inspiration" aria-label="Email for travel inspiration" style="background:var(--cream)"><button class="btn gold" type="submit" style="flex:none">Join</button></form>
    <p class="note" style="color:#9fb3a7;margin-top:6px">Prototype: nothing you type is sent or stored.</p></div>
   <div><button data-go="find">Marketplace</button><button data-go="itineraries">Itineraries</button><button data-go="magazine">The annual edition</button><button data-go="day">Your day in Jamaica</button><button data-go="my">My Jamaica</button></div>
-  <div><button data-go="members">For JHTA members</button><button data-go="advertise">Advertise and partner</button><button data-go="privacy">Privacy &amp; preferences</button><button data-go="board" style="color:#9fb3a7">Presentation team</button></div>
+  <div><button data-go="members">For JHTA members</button><button data-go="portal">Member portal (demo)</button><button data-go="advertise">Advertise and partner</button><button data-go="privacy">Privacy &amp; preferences</button></div>
 </div></footer>
 <nav class="tabs" aria-label="Mobile" id="tabs">
   <button data-go="home" data-nav="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg>Discover</button>

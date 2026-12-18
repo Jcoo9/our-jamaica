@@ -7,7 +7,8 @@ const C=id=>D.cats.find(x=>x.id===id);
 const RG=id=>D.regions.find(x=>x.id===id);
 
 // ---------- state ----------
-const fresh=()=>({saved:[],itin:{1:[],2:[],3:[]},trip:'My Jamaica trip',trips:[],user:null,prof:{int:[],regions:[],market:'',month:'',accom:'',party:''},comms:{news:false,offers:false,sponsor:false},leads:[],clicks:[],src:'site',f:{q:'',region:'all',cat:'all',int:'all'},member:'coral-finch',unlocked:[],port:'mobay',page:0,giveaway:false,guide:false,seg:{int:'Weddings & honeymoons',mkt:'United States',win:'Next 6 months'},step:0,inv:false,adclicks:0});
+const freshF=(o={})=>Object.assign({q:'',regions:[],types:[],am:[],budget:'any',int:'all',ints:[],sort:'rec'},o);
+const fresh=()=>({saved:[],plan:{stay:null,d:[[],[],[],[],[]]},trip:'My Jamaica trip',trips:[],user:null,prof:{int:[],regions:[],market:'',month:'',accom:'',party:'',dur:'',budget:'',food:[],acts:[]},comms:{news:false,offers:false,sponsor:false},leads:[],clicks:[],src:'site',f:freshF(),q:{arr:'',dep:'',ad:2,ch:0,rooms:1,region:'all',type:'all',budget:'any',tb:'any',ints:[],active:false},m:{searches:0,views:0,saves:0,started:0,completed:0,concierge:0,referrals:0},view:'list',tab:'plan',member:'coral-finch',unlocked:[],port:'mobay',page:0,giveaway:false,guide:false,edition:false,seg:{int:'Weddings & honeymoons',mkt:'United States',win:'Next 6 months'},step:0,inv:false,adclicks:0,consent:null,intent:{searches:[],viewed:[],visits:1},portalM:'lantern-cove',onb:{step:1,d:{}},addDay:null});
 let S=fresh();
 
 // ---------- view CSS ----------
@@ -90,7 +91,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .phead{background:var(--g);color:var(--cream);padding:44px 0 32px}
 .phead h1{font-size:clamp(36px,5vw,60px)}
 .phead p{color:#cfd8cc;margin-top:10px;max-width:42em}
-.filters{position:sticky;top:64px;z-index:5;background:rgba(248,244,233,.97);border-bottom:1px solid var(--line);padding:10px 0}
+.filters{position:sticky;top:108px;z-index:5;background:rgba(248,244,233,.97);border-bottom:1px solid var(--line);padding:10px 0}
 .frow{display:flex;gap:8px;overflow-x:auto;padding:4px 0;align-items:center;scrollbar-width:none}
 .frow>span{font-size:13px;font-weight:700;color:var(--mute);flex:none;width:72px}
 .qbox{display:flex;gap:8px;margin-bottom:4px}
@@ -402,119 +403,134 @@ const isWed=()=>S.prof.int.includes('Weddings & honeymoons');
 // ---------- views ----------
 const V={};
 V.home=()=>{
- const fy=S.prof.int.length||S.prof.regions.length;
- const wed=isWed();
- const stay=D.listings.filter(l=>['resort','boutique','villa'].includes(l.cat));
+ const q=S.q;const wed=isWed();const fy=S.prof.int.length||S.prof.regions.length;
+ const featStays=D.listings.filter(l=>['resort','boutique','villa'].includes(l.cat)).sort((a,b)=>(b.featured||0)-(a.featured||0)||score(b)-score(a)).slice(0,8);
+ const todo=D.listings.filter(l=>['tour','beach','wellness','culture','nightlife'].includes(l.cat)).sort((a,b)=>score(b)-score(a)).slice(0,8);
  const eat=D.listings.filter(l=>l.cat==='eat');
- const todo=D.listings.filter(l=>['tour','wellness','shop'].includes(l.cat));
- const cult=D.listings.filter(l=>l.cat==='culture');
- const feat=[L('tidewater'),L('lantern-cove'),L('coral-finch')];
- const offers=myOffers().slice(0,3);
  return `
- <section class="hero"><div class="ph"><img src="img/river.jpg" alt="River running through green Jamaican hills at golden hour"><span class="tag" style="z-index:2;top:80px;bottom:auto;left:auto;right:12px">Concept image</span></div>
+ <section class="shome"><div class="ph"><img src="img/river.jpg" alt="River running through green Jamaican hills"><span class="tag" style="top:12px;bottom:auto;left:auto;right:12px">Concept image</span></div>
   <div class="wrap in">
-   <div class="kick" style="color:var(--gold)">${S.user?'Welcome back'+(S.user.name?', '+esc(S.user.name):''):'Stories, places and people, all year'}</div>
-   <h1>Find your Jamaica.</h1>
-   <p class="sub">Where to stay, eat and explore, chosen by the people who live here. Every listing links straight to the business itself.</p>
-   <form class="search" id="hsearch">
-    <label>Where<select id="hsRegion">${opt(D.regions.map(r=>[r.id,r.name]),S.f.region,'Anywhere in Jamaica')}</select></label>
-    <label>Interested in<select id="hsInt">${opt(D.interests.map(i=>[i,i]),S.f.int,'Everything')}</select></label>
-    <label>Looking for<select id="hsCat">${opt(D.cats.map(c=>[c.id,c.name]),S.f.cat,'Any type')}</select></label>
-    <button class="btn gold" type="submit">Search</button>
+   <h1>Plan your Jamaica.</h1>
+   <p class="sub">Search stays, tables, beaches and guides across the island, then build the trip day by day. Every booking goes straight to the business.</p>
+   <form class="sbox" id="tsearch">
+    <label class="w2">Destination<select id="sRegion">${opt(D.regions.map(r=>[r.id,r.name]),q.region,'Anywhere in Jamaica')}</select></label>
+    <label>Arrive<input type="date" id="sArr" value="${esc(q.arr)}" min="2026-12-18"></label>
+    <label>Depart<input type="date" id="sDep" value="${esc(q.dep)}" min="2026-12-19"></label>
+    <label>Adults<select id="sAd">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option${q.ad==n?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Children<select id="sCh">${[0,1,2,3,4,5,6].map(n=>`<option${q.ch==n?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Rooms<select id="sRooms">${[1,2,3,4,5].map(n=>`<option${q.rooms==n?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Accommodation<select id="sType">${opt([['resort','Resorts and hotels'],['boutique','Boutique and guesthouses'],['villa','Villas']],q.type,'Any stay')}</select></label>
+    <label class="w2">Nightly accommodation budget<select id="sBud">${opt(BUD.slice(1),q.budget==='any'?'all':q.budget,'Any nightly budget')}</select></label>
+    <label class="w2">Total trip budget<select id="sTb">${opt(TB.slice(1),q.tb==='any'?'all':q.tb,'Any total budget')}</select></label>
+    <div class="ints w4"><span>Preferred experiences</span>${D.interests.map(i=>`<button type="button" class="ichip" data-qint="${esc(i)}" aria-pressed="${q.ints.includes(i)}">${esc(i)}</button>`).join('')}</div>
+    <p class="w2 note" style="align-self:center;margin:0">Dates help us estimate costs and plan your days. They don't show live availability: you confirm with each business.</p>
+    <button class="btn gold go" type="submit">Search Jamaica</button>
    </form>
-   <div class="quick">${['Beaches','Food & drink','Weddings & honeymoons','Music & culture','Adventure'].map(i=>`<button data-int="${esc(i)}">${esc(i)}</button>`).join('')}<button data-go="day">Here for the day?</button></div>
+   <div class="try"><span>Try it:</span><button data-preset="family">A five-night family trip to Negril</button><button data-tpl="five">See a complete five-day plan</button><button data-preset="romance">A romantic week on the cliffs</button><button data-go="day">Ashore for the day</button></div>
   </div></section>
- ${S.user?'':`<section class="joinband"><div class="wrap"><div><div class="kick">My Jamaica · free</div><h2>Your Jamaica starts here.</h2><p style="color:var(--mute);margin-top:8px;max-width:30em">Insider guides, member offers and a trip planner that remembers what you love.</p><div class="jperks"><span>Save places and itineraries</span><span>Exclusive member offers</span><span>The South Coast guide</span></div></div>
-  <form id="joinInline"><input type="email" id="jEmail" placeholder="you@example.com" aria-label="Email address" required><button class="btn" type="submit">Join My Jamaica, free</button><label class="ck"><input type="checkbox" id="jNews"><span>Yes, send me travel inspiration and member offers. Optional; unsubscribe any time.</span></label><p class="note" style="grid-column:1/-1">Prototype: nothing is sent or stored. <button class="lnk" type="button" data-joindemo style="padding:0;min-height:0;font-size:13px">Use demo traveler</button></p></form></div></section>`}
 
- <section class="foryou"><div class="wrap">
-  <div class="head"><div><div class="kick">${fy?'Picked for you':'Make it yours'}</div>
-   <h2>${fy?(wed?'For your Jamaica wedding':'Your Jamaica, so far'):'What do you love?'}</h2>
-   ${fy?`<p class="note" style="font-size:15px;margin-top:4px">Because you chose: ${esc([...S.prof.int,...S.prof.regions.map(r=>RG(r).name)].join(', '))}. <button class="lnk" data-go="my" style="padding:0;min-height:0">Change</button></p>`:''}</div>
-   <div class="chips" id="likeChips">${D.interests.map(i=>`<button class="chip" data-like="${esc(i)}" aria-pressed="${S.prof.int.includes(i)}">${esc(i)}</button>`).join('')}</div></div>
-  ${fy?`<div class="rail">${(wed?D.listings.filter(l=>l.wed).concat(recs(6).filter(l=>!l.wed)).slice(0,6):recs(6)).map(l=>card(l)).join('')}</div>
-   ${wed?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn" data-lead="wedding">Get matched with venues and planners</button><button class="btn ghost" data-go="itin-honeymoon">See the honeymoon itinerary</button></div>`:''}`
-  :`<p class="note" style="font-size:15px">Tap a few and this section changes to suit you. No account needed.</p>`}
+ <section class="magtop"><div class="wrap">
+  <button class="cover" data-go="magazine" aria-label="Open the commemorative edition"><span class="mast">Our Jamaica</span><span class="ed">The 65th anniversary commemorative edition</span><div class="ph"><img src="img/cover.jpg" alt="Cliffs and turquoise sea"></div><span class="lines"><span>A weekend on the South Coast</span><span>Concept cover</span></span></button>
+  <div><div class="kick" style="color:var(--gold)">Celebrating 65 years of the Jamaica Hotel &amp; Tourist Association</div><h2>The commemorative edition: six decades of Jamaican hospitality, and a planner behind every page.</h2>
+   <p style="color:#cfd8cc;margin:12px 0 18px;max-width:36em">Read it in print or online. Every story links to the members in it, and a QR code on each page opens the same guide on your phone.</p>
+   ${S.edition?`<div class="give" style="margin:0;background:rgba(248,244,233,.1);border-color:rgba(248,244,233,.3);color:var(--cream)"><span class="badge">Sent · demo</span><p style="font-size:15px">Your digital copy is on its way to ${esc(S.user?.email||'your inbox')}. Nothing was actually sent.</p><button class="btn gold sm" data-go="magazine">Read it now</button></div>`:`<form id="magJoin" class="magform"><input type="email" id="mEmail" required placeholder="you@example.com" aria-label="Email for the digital edition" value="${esc(S.user?.email||'')}"><button class="btn gold" type="submit">Send me the digital copy, free</button><label class="ck"><input type="checkbox" id="mNews"><span>Also send me Our Jamaica travel inspiration and member offers. Optional; unsubscribe any time.</span></label></form><p class="note" style="color:#9fb3a7;margin-top:6px">Prototype: nothing is sent or stored. <button class="lnk" type="button" data-magdemo style="padding:0;min-height:0;font-size:13px;color:var(--lime)">Use demo traveler</button> · <button class="lnk" data-go="magazine" style="padding:0;min-height:0;font-size:13px;color:var(--lime)">Read it online</button></p>`}</div>
  </div></section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Explore by region</h2><p>Seven ways to see the island, from the airport city to the coffee hills.</p></div></div>
-  <div class="rail">${D.regions.map(r=>`<button class="region" data-region="${r.id}"><div class="ph"><img src="img/${r.img}" alt="" style="object-position:${r.pos}"></div><span><b>${esc(r.name)}</b><i>${esc(r.line)}</i></span></button>`).join('')}</div></section>
+ <section class="wrap catgrid">${CATNAV.map((c,i)=>`<button data-catnav="${i}"><span class="ci">${art(c[2])}</span><b>${esc(c[0])}</b></button>`).join('')}</section>
 
- <section class="wrap"><div class="openbar"><b class="n">${D.listings.length}</b><div><b style="font-family:var(--serif);font-weight:400;font-size:22px;color:var(--g)">Open and welcoming visitors</b><p class="note" style="font-size:15px">In production, members confirm what they're ready to offer before it's shown here. In this prototype, every business is a fictional example.</p></div><button class="btn ghost" data-go="find">See what's open</button></div></section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Where to stay</h2><p>Major resorts, independent hotels, guesthouses and villas.</p></div><button class="lnk" data-cat="boutique">All stays →</button></div>
-  <div class="rail">${stay.map(l=>card(l)).join('')}</div></section>
+
+ ${S.user?'':`<section class="joinband"><div class="wrap"><div><div class="kick">My Jamaica · free</div><h2>Your Jamaica starts here.</h2><p style="color:var(--mute);margin-top:8px;max-width:30em">Save trips, unlock member offers, get the digital edition and recommendations that fit how you travel.</p><div class="jperks"><span>Save and share itineraries</span><span>Exclusive member offers</span><span>The digital edition, free</span></div></div>
+  <form id="joinInline"><input type="email" id="jEmail" placeholder="you@example.com" aria-label="Email address" required><button class="btn" type="submit">Join My Jamaica, free</button><label class="ck"><input type="checkbox" id="jNews"><span>Yes, send me travel inspiration and member offers. Optional; unsubscribe any time.</span></label><p class="note" style="grid-column:1/-1">Prototype: nothing is sent or stored. <button class="lnk" type="button" data-joindemo style="padding:0;min-height:0;font-size:13px">Use demo traveler</button></p></form></div></section>`}
+
+ <section class="wrap sec"><div class="sh"><div><h2>Curated trips</h2><p>Start from a plan built by people who live here, then make it yours in the trip planner.</p></div><button class="lnk" data-go="itineraries">All curated trips →</button></div>
+  <div class="rail">${D.itins.filter(i=>i.id!=='honeymoon').map(itinCard).join('')}</div></section>
 
  <section class="wrap">${slot('home-billboard','bb','air')}</section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Where to eat and drink</h2></div><button class="lnk" data-cat="eat">All food and drink →</button></div>
+ <section class="wrap sec"><div class="sh"><div><h2>${fy?(wed?'Stays for your wedding':'Stays picked for you'):'Where to stay'}</h2><p>Resorts, guesthouses and villas. Prices are illustrative.</p></div><button class="lnk" data-catnav="0">Search all stays →</button></div>
+  <div class="rail">${featStays.map(l=>card(l)).join('')}</div></section>
+
+ <section class="wrap sec"><div class="sh"><div><h2>Where to eat and drink</h2></div><button class="lnk" data-catnav="2">All restaurants and bars →</button></div>
   ${takeover('bev','Eat and drink')}
   <div class="rail">${eat.map(l=>card(l)).join('')}</div></section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Things to do</h2><p>Rivers, trails, spas and the people who make things by hand.</p></div><button class="lnk" data-cat="tour">All experiences →</button></div>
+ <section class="wrap sec"><div class="sh"><div><h2>Beaches, adventures and nights out</h2></div><button class="lnk" data-catnav="4">All things to do →</button></div>
   <div class="rail">${todo.map(l=>card(l)).join('')}</div></section>
 
- <section class="wedband"><div class="ph"><img src="img/sunset.jpg" alt="Palm trees against a sunset sky"><span class="tag">Concept image</span></div>
-  <div class="t"><span class="badge">Sponsored guide · example</span><h2>Weddings and celebrations</h2><p style="color:#d9e1d6;max-width:30em">Clifftop vows, garden receptions and honeymoons that start the morning after. Venues, planners and hosts, in one place.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" data-go="weddings">Plan a Jamaica wedding</button><button class="btn line" data-lead="wedding">Get matched</button></div>
-  <span class="note" style="color:var(--lime)">Weddings and honeymoons presented by Bluewing Air · fictional advertiser.</span></div></section>
+ <section class="band"><div class="wrap"><div class="sh"><div><h2>Offers from members</h2><p>${S.prof.int.length?'Matched to what you told us.':'Unlock with a free My Jamaica account.'}</p></div></div>
+  <div class="offers">${myOffers().slice(0,3).map(o=>offerCard(o)).join('')}</div>
+  <div class="give" style="margin-top:22px"><span class="badge">Sponsored giveaway · example</span><div><b style="font-family:var(--serif);font-weight:400;font-size:22px;color:var(--g)">Win a South Coast weekend for two</b><p class="note" style="font-size:14px">Presented by Bluewing Air, a fictional advertiser. Illustrative only: no prize, no entries stored.</p></div><button class="btn" data-reg="giveaway">${S.giveaway?'Entered (demo) ✓':'Enter (demo)'}</button></div></div></section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Culture, music and nightlife</h2><p>Small rooms, big sound, and the artists behind them.</p></div><button class="lnk" data-go="events">Culture and events →</button></div>
-  <div class="rail">${cult.map(l=>card(l)).join('')}${card(L('rum-room'))}${card(L('breadfruit'))}</div></section>
+ <section class="wrap sec"><div class="sh"><div><h2>Explore by region</h2></div></div>
+  <div class="rail">${D.regions.map(r=>`<button class="region" data-region="${r.id}"><div class="ph"><img src="img/${r.img}" alt="" style="object-position:${r.pos}"></div><span><b>${esc(r.name)}</b><i>${esc(r.line)}</i></span></button>`).join('')}</div></section>
 
- <section class="wrap sec"><div class="sh"><div><h2>Featured local businesses</h2><p>Members who bought a featured placement. Always marked.</p></div></div>
-  <div class="feat3">${feat.map((l,i)=>card(l,{label:i<2})).join('')}</div></section>
+ <section class="wrap"><div class="openbar"><b class="n">${D.listings.length}</b><div><b style="font-family:var(--serif);font-weight:400;font-size:22px;color:var(--g)">Open and welcoming visitors</b><p class="note" style="font-size:15px">In production, members confirm what they're ready to offer before it's shown. Here, every business is a fictional example.</p></div><button class="btn ghost" data-go="find">See what's open</button></div></section>
 
- <section class="band"><div class="wrap"><div class="sh"><div><h2>Seasonal experiences and offers</h2><p>From members, for Our Jamaica readers. ${S.prof.int.length?'Matched to what you told us.':'Tell us what you like and these get more relevant.'}</p></div></div>
-  <div class="offers">${offers.map(o=>offerCard(o,true)).join('')}</div>
-  <p class="note" style="color:#9fb3a7;margin-top:14px">Sample member offers, fictional.</p></div></section>
-
- <section class="wrap">${slot('home-leaderboard','lb','fin')}</section>
- <section class="wrap sec"><div class="sh"><div><h2>Curated weekend itineraries</h2><p>Plans you can save, change and take with you.</p></div><button class="lnk" data-go="itineraries">All itineraries →</button></div>
-  <div class="rail">${D.itins.map(itinCard).join('')}</div></section>
-
- <section class="band" style="background:var(--g2)"><div class="wrap mag">
-  <button class="cover" data-go="magazine" aria-label="Open the annual edition"><span class="mast">Our Jamaica</span><span class="ed">The commemorative annual edition</span><div class="ph"><img src="img/cover.jpg" alt="Cliffs and turquoise sea"></div><span class="lines"><span>A weekend on the South Coast</span><span>Concept cover</span></span></button>
-  <div><div class="kick" style="color:var(--gold)">The annual edition</div><h2>The magazine, and every place in it.</h2><p style="color:#cfd8cc;margin:14px 0 22px;max-width:34em">A commemorative edition built around Jamaican hospitality. Every story links to the members in it, and a QR code on the page opens the same guide on your phone.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" data-go="magazine">Read the digital edition</button><button class="btn line" data-go="story">Read the South Coast story</button></div></div>
- </div></section>
-
- <section class="wrap sec"><div class="join">
-  <div><div class="kick">My Jamaica · free</div><h2>Plan it, save it, come back to it.</h2>
-   <div class="perks"><div><b>Save anything</b><span>Stays, tables, trails and itineraries</span></div><div><b>Build your days</b><span>Drop saves into a day-by-day plan</span></div><div><b>Offers that fit</b><span>Member offers matched to your trip</span></div><div><b>Guides to keep</b><span>The South Coast guide, and more each season</span></div></div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap">${S.user?`<button class="btn" data-go="my">Open My Jamaica</button>`:`<button class="btn" data-reg="join">Create My Jamaica, free</button>`}<button class="btn ghost" data-reg="guide">Get the South Coast guide</button></div>
-   <p class="note" style="margin-top:10px">Browse and save without an account. Marketing emails only if you say yes.</p></div>
-  <div class="phone"><div class="scr">${miniMy()}</div></div>
- </div>
- <div class="give"><span class="badge">Sponsored giveaway · example</span><div><b style="font-family:var(--serif);font-weight:400;font-size:24px;color:var(--g)">Win a South Coast weekend for two</b><p class="note" style="font-size:15px">How a sponsor-funded giveaway would look. Illustrative only: no real prize, no entries collected.</p></div><button class="btn" data-reg="giveaway">${S.giveaway?'You\'re entered (demo)':'Enter (demo)'}</button></div>
- </section>
- <section class="wrap sec"><div class="box" style="display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap"><div><b style="font-family:var(--serif);font-weight:400;font-size:24px;color:var(--g)">Planning for a group?</b><p class="note" style="font-size:15px">Family reunions, retreats and company trips. Tell us once and we'll pass it to the members you choose.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-lead="group">Group travel</button><button class="btn ghost" data-lead="corporate">Corporate retreat</button></div></div></section>`;
+ <section class="wrap sec"><div class="concierge"><div><div class="kick" style="color:var(--gold)">Concierge</div><h2>Help me plan my Jamaica</h2><p style="color:#d9e1d6;margin-top:8px;max-width:32em">Tell us your dates, budget and what you love. We'll introduce you to the right members: a place to stay, a driver, guides and tables. You choose who hears from you.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn gold" data-lead="concierge">Start planning with us</button><button class="btn line" data-lead="wedding">Planning a wedding?</button><button class="btn line" data-lead="group">Group or retreat?</button></div></div></section>`;
 };
 const offerCard=(o,dark)=>{const m=L(o.m);const un=S.unlocked.includes(o.id);return `<div class="offer"${dark?'':''}><span class="badge paid">Member offer · sample</span><h3>${esc(o.t)}</h3><p class="note" style="font-size:15px">${esc(o.d)}</p>${un?`<span class="code">OJ-${o.id.toUpperCase()}-DEMO</span><button class="lnk" data-go="member-${m.id}" style="text-align:left">Use it with ${esc(m.name)} →</button>`:`<button class="btn sm" data-unlock="${o.id}">Unlock offer</button>`}</div>`};
 const itinCard=i=>`<button class="itin" data-go="${i.go||'itin-'+i.id}"><div class="ph"><img src="img/${i.img}" alt=""></div><span>${i.sp?'<em class="badge">Sponsored itinerary</em>':''}<b>${esc(i.t)}</b><i style="font-style:normal;color:#dfe6da;font-size:14px">${esc(i.d)}</i></span></button>`;
-const miniMy=()=>`<div style="background:var(--g);color:var(--cream);padding:18px 16px"><div style="font-family:var(--serif);font-size:24px">My Jamaica</div><div style="font-size:12px;color:var(--gold)">${S.saved.length} saved · ${[1,2,3].reduce((a,d)=>a+S.itin[d].length,0)} planned</div></div>
- <div style="padding:12px 14px;display:grid;gap:8px">${(S.saved.length?S.saved.map(L):[L('coral-finch'),L('pepperleaf'),L('blue-canoe')]).slice(0,4).map((l,i)=>`<div style="display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;background:var(--paper);border:1px solid var(--line);padding:6px"><div style="height:44px">${l.img?`<div class="ph" style="height:44px"><img src="img/${l.img}" alt=""></div>`:art(l.art||l.cat)}</div><div style="font-size:13px"><b style="font-family:var(--serif);font-weight:400;font-size:15px;color:var(--g)">${esc(l.name)}</b><br>Day ${i%3+1}</div></div>`).join('')}
- <div style="background:var(--sand);padding:10px;font-size:12px"><b>Offer for you</b><br>${esc(myOffers()[0].t)}</div>${S.saved.length?'':'<p class="note" style="font-size:11px">Example. Your saves appear here.</p>'}</div>`;
-
-V.find=()=>{const f=S.f;
- const list=D.listings.filter(l=>(f.region==='all'||l.region===f.region)&&(f.cat==='all'||l.cat===f.cat)&&(f.int==='all'||l.int.includes(f.int))&&(!f.q||(l.name+' '+l.line+' '+l.area+' '+C(l.cat).name).toLowerCase().includes(f.q.toLowerCase())));
- const feat=list.filter(l=>l.featured),rest=list.filter(l=>!l.featured);
- const sp=f.cat==='eat'?takeover('bev','Eat and drink'):f.cat==='wedding'?takeover('air','Weddings and honeymoons'):'';
- return `<div class="phead"><div class="wrap"><div class="kick" style="color:var(--gold)">Member marketplace</div><h1>Stay, eat and do</h1><p>Filter by region, type and interest. Every listing links to the business's own site. Our Jamaica doesn't take bookings or charge commission on them.</p></div></div>
- <div class="filters"><div class="wrap">
-  <form class="qbox" id="qform"><input type="text" id="q" placeholder="Search by name, place or thing to do" value="${esc(f.q)}" aria-label="Search"><button class="btn sm" type="submit">Search</button></form>
-  <div class="frow"><span>Region</span>${[['all','All regions'],...D.regions.map(r=>[r.id,r.name])].map(([v,t])=>`<button class="chip" data-f="region" data-v="${v}" aria-pressed="${f.region===v}">${esc(t)}</button>`).join('')}</div>
-  <div class="frow"><span>Type</span>${[['all','Everything'],...D.cats.map(c=>[c.id,c.name])].map(([v,t])=>`<button class="chip" data-f="cat" data-v="${v}" aria-pressed="${f.cat===v}">${esc(t)}</button>`).join('')}</div>
-  <div class="frow"><span>Interest</span>${[['all','Any'],...D.interests.map(i=>[i,i])].map(([v,t])=>`<button class="chip" data-f="int" data-v="${esc(v)}" aria-pressed="${f.int===v}">${esc(t)}</button>`).join('')}</div>
- </div></div>
- <div class="wrap" style="padding-top:20px">${sp}
-  <p class="note" style="font-size:15px;margin-bottom:14px">${list.length} ${list.length===1?'place':'places'}${f.region!=='all'?' in '+esc(RG(f.region).name):''}${f.q?' matching “'+esc(f.q)+'”':''} ${(f.region!=='all'||f.cat!=='all'||f.int!=='all'||f.q)?'· <button class="lnk" data-clear style="min-height:0;padding:0">Clear filters</button>':''}</p>
-  <div class="grid">${list.length?feat.map(l=>card(l,{wide:feat.length===1})).join('')+rest.map((l,i)=>card(l)+(i===3?`<div style="display:grid;place-items:center">${slot('marketplace-infeed','mpu','exp')}</div>`:'')).join(''):'<div class="empty">No sample members match that yet. Try another region or clear the filters.</div>'}</div>
-  <p class="note" style="margin-top:20px">All businesses are fictional examples. Featured cards are paid placements and always marked; basic listings are free for eligible JHTA members.</p></div>`;
+const TB=[['any','Any total budget'],['3','Under US$3,000'],['6','US$3,000–6,000'],['10','US$6,000–10,000'],['99','US$10,000 and up']];
+const TBMAX={3:3000,6:6000,10:10000,99:Infinity};
+const stayCost=l=>{const n=nights();return STAYS.includes(l.cat)&&l.p&&n?n*l.p*(l.cat==='villa'?1:(S.q.rooms||1)):0};
+const party=()=>S.q.ad+S.q.ch;
+const fitScore=l=>{const q=S.q;let s=score(l);if(!q.active)return s;if(q.ch>0&&l.am.includes('Family-friendly'))s+=4;if((q.rooms>=3||party()>=6)&&l.cat==='villa')s+=5;if(q.ints.some(i=>l.int.includes(i)))s+=3;const c=stayCost(l);if(c&&q.tb!=='any')s+=c<=TBMAX[q.tb]*.65?3:-3;if(q.region!=='all'&&l.region===q.region)s+=2;return s};
+const BUD=[['any','Any budget'],['u150','Under US$150'],['150','US$150–300'],['300','US$300–600'],['600','US$600 and up']];
+const budOk=(l,b)=>{if(b==='any'||!['resort','boutique','villa'].includes(l.cat))return true;const p=l.p;return b==='u150'?p<150:b==='150'?p>=150&&p<300:b==='300'?p>=300&&p<600:p>=600};
+const STAYS=['resort','boutique','villa'];
+const CATNAV=[['Hotels and resorts',{types:['resort','boutique']},'resort'],['Villas and guesthouses',{types:['villa','boutique']},'villa'],['Restaurants and bars',{types:['eat']},'eat'],['Beaches',{types:['beach']},'beach'],['Things to do',{types:['tour','shop']},'tour'],['Wellness',{types:['wellness']},'wellness'],['Family',{int:'Family'},'transport'],['Weddings and honeymoons',{go:'weddings'},'wedding'],['Transportation',{types:['transport']},'transport'],['Culture and nightlife',{types:['culture','nightlife']},'culture'],['Magazine',{go:'magazine'},'photo'],['My Jamaica',{go:'my'},'flower']];
+const AMEN=['Beachfront','Pool','Family-friendly','Kids club','Adults only','Spa','Breakfast included','Kitchen','Wedding venue','Airport transfer','Wi-Fi'];
+const unit=l=>STAYS.includes(l.cat)?'per night':l.cat==='transport'?(l.id==='island-wheels'?'per day':'per trip'):l.cat==='beach'?'day pass':'per person';
+const price=l=>l.p?`<span class="pr">From <b>US$${l.p}</b> ${unit(l)}<i>illustrative</i></span>`:l.cat==='beach'?'<span class="pr"><b>Free</b> public access<i>illustrative</i></span>':'<span class="pr"><b>Enquire</b> for prices</span>';
+const nights=()=>{const q=S.q;if(!q.arr||!q.dep)return 0;const n=Math.round((new Date(q.dep+'T12:00')-new Date(q.arr+'T12:00'))/864e5);return n>0?n:0};
+const fdate=d=>{if(!d)return '';const x=new Date(d+'T12:00');return x.toLocaleDateString('en-US',{day:'numeric',month:'short'})};
+const tripLine=()=>{const q=S.q,n=nights();return [q.region!=='all'&&RG(q.region)?.name,q.arr&&`${fdate(q.arr)}${q.dep?'–'+fdate(q.dep):''}`,n&&`${n} night${n>1?'s':''}`,`${q.ad} adult${q.ad>1?'s':''}${q.ch>0?`, ${q.ch} child${q.ch>1?'ren':''}`:''}`,q.budget!=='any'&&BUD.find(b=>b[0]===q.budget)[1]].filter(Boolean).join(' · ')};
+const inTrip=id=>S.plan.stay===id||S.plan.d.some(day=>day.some(x=>x.id===id));
+const addBtn=l=>`<button class="addt" data-addtrip="${l.id}" aria-pressed="${inTrip(l.id)}">${inTrip(l.id)?'✓ In your trip':'+ Add to trip'}</button>`;
+const filtered=()=>{const f=S.f;const kids=S.q.active&&S.q.ch>0;const tr=l=>l.cat==='transport'&&S.q.active&&['island-drivers','island-wheels'].includes(l.id);return D.listings.filter(l=>(!f.regions.length||f.regions.includes(l.region)||tr(l))&&(!f.types.length||f.types.includes(l.cat))&&(f.int==='all'||l.int.includes(f.int))&&(!f.ints.length||tr(l)||f.ints.some(i=>l.int.includes(i)))&&(!f.am.length||f.am.every(a=>l.am.includes(a)))&&budOk(l,f.budget)&&!(kids&&l.am.includes('Adults only'))&&!(f.tbOnly&&stayCost(l)&&stayCost(l)>TBMAX[S.q.tb]*.65)&&(!f.q||(l.name+' '+l.line+' '+l.area+' '+C(l.cat).name).toLowerCase().includes(f.q.toLowerCase())))};
+const sorted=list=>{const s=S.f.sort;const a=[...list];if(s==='plo')a.sort((x,y)=>(x.p||1e9)-(y.p||1e9));else if(s==='phi')a.sort((x,y)=>(y.p||0)-(x.p||0));else if(s==='az')a.sort((x,y)=>x.name.localeCompare(y.name));else a.sort((x,y)=>(y.featured||0)-(x.featured||0)||fitScore(y)-fitScore(x));return a};
+const rcard=(l,n)=>`<div class="rc${l.featured?' spon':''}" data-go="member-${l.id}" data-hover="${l.id}" role="link" tabindex="0" aria-label="${esc(l.name)}">${saveBtn(l.id)}<div class="rimg">${pic(l)}${n?`<span class="pin-n">${n}</span>`:''}</div><div class="rt">${l.featured?'<span class="badge paid">Sponsored · featured listing</span>':''}<b>${esc(l.name)}</b><span class="meta">${esc(C(l.cat).name)} · ${esc(l.area)}</span><span class="ln">${esc(l.line)}</span>${l.am.length?`<span class="ams">${l.am.slice(0,4).map(a=>`<i>${esc(a)}</i>`).join('')}</span>`:''}${stayCost(l)?`<span class="est">${nights()} night${nights()>1?'s':''} × ${l.cat==='villa'?'whole villa':S.q.rooms+' room'+(S.q.rooms>1?'s':'')} ≈ <b>US$${stayCost(l).toLocaleString('en-US')}</b>${S.q.tb!=='any'?(stayCost(l)<=TBMAX[S.q.tb]*.65?' · <em class="fit">Fits your trip budget</em>':' · <em class="over">Above your trip budget</em>'):''}</span>`:''}<span class="rf">${price(l)}${addBtn(l)}</span></div></div>`;
+// map of Jamaica: approximate outline, illustrative
+const JM=[[-78.37,18.27],[-78.34,18.36],[-78.17,18.45],[-78.0,18.46],[-77.92,18.49],[-77.65,18.5],[-77.47,18.48],[-77.33,18.46],[-77.1,18.41],[-76.95,18.4],[-76.89,18.37],[-76.77,18.28],[-76.66,18.24],[-76.45,18.18],[-76.35,18.15],[-76.19,17.92],[-76.33,17.88],[-76.56,17.87],[-76.8,17.95],[-76.88,17.94],[-77.1,17.89],[-77.18,17.72],[-77.35,17.83],[-77.57,17.86],[-77.76,17.88],[-77.85,18.02],[-78.03,18.09],[-78.13,18.21],[-78.33,18.22]];
+const mx=lon=>(lon+78.45)*400,my=lat=>(18.6-lat)*400;
+const jmap=(list,hl)=>{let vx=0,vy=0,vw=920,vh=380;if(list.length){const xs=list.map(l=>mx(l.ll[1])),ys=list.map(l=>my(l.ll[0]));const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;vw=Math.min(920,Math.max(560,(Math.max(...xs)-Math.min(...xs))*1.5+120,((Math.max(...ys)-Math.min(...ys))*1.5+100)*920/380));vh=vw*380/920;vx=Math.max(0,Math.min(920-vw,cx-vw/2));vy=Math.max(0,Math.min(380-vh,cy-vh/2))}const k=vw/920;
+ return `<svg class="jmap" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" role="img" aria-label="Illustrative map of Jamaica with sample locations"><rect x="-50" y="-50" width="1020" height="480" fill="#cfe3e3"/><path d="M${JM.map(([a,b])=>mx(a).toFixed(1)+' '+my(b).toFixed(1)).join(' L')}Z" fill="#e8efd9" stroke="#9fb39a" stroke-width="${2*k}"/>
+ ${[['Negril',-78.35,18.27],['Montego Bay',-77.92,18.47],['Falmouth',-77.65,18.49],['Ocho Rios',-77.1,18.41],['Port Antonio',-76.45,18.18],['Kingston',-76.79,17.99],['Treasure Beach',-77.76,17.88]].map(([t,a,b])=>`<text x="${mx(a)}" y="${my(b)+(b>18.3?-16:24)*k}" text-anchor="middle" font-size="${13*k}" fill="#56665d" font-family="Source Sans 3,Arial">${t}</text>`).join('')}
+ ${list.map((l,i)=>`<g class="pin${hl===l.id?' on':''}" data-pin="${l.id}" data-go="member-${l.id}" transform="translate(${mx(l.ll[1]).toFixed(1)} ${my(l.ll[0]).toFixed(1)}) scale(${k.toFixed(3)})" role="link" aria-label="${esc(l.name)}"><circle r="13" fill="${l.featured?'#c9a24a':'#0b2a20'}" stroke="#fff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="700" fill="${l.featured?'#0b2a20':'#fff'}" font-family="Source Sans 3,Arial">${i+1}</text></g>`).join('')}
+ <text x="${vx+12*k}" y="${vy+vh-12*k}" font-size="${12*k}" fill="#56665d" font-family="Source Sans 3,Arial">Illustrative map · approximate sample locations</text></svg>`};
+V.find=()=>{const f=S.f;const list=sorted(filtered());const trip=S.q.active;
+ const groups=trip&&!f.types.length?[['Where to stay',STAYS],['Where to eat',['eat']],['Getting around',['transport']],['Beaches and things to do',['beach','tour','wellness','culture','nightlife','shop']]].map(([t,ts])=>[t,list.filter(l=>ts.includes(l.cat))]).filter(g=>g[1].length):null;
+ const sp=f.types.includes('eat')?takeover('bev','Eat and drink'):'';
+ const chip=(k,v,t,on)=>`<button class="chip" data-fx="${k}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`;
+ const wide=l=>['island-drivers','island-wheels'].includes(l.id)&&!(f.regions.length===0||f.regions.includes(l.region));let n=0;const draw=l=>rcard(l,S.view==='map'&&!wide(l)?++n:0);
+ const body=groups?groups.map(([t,ls])=>`<div class="rgrp"><h2>${t} <span class="note">${ls.length}</span></h2><div class="rgrid">${ls.slice(0,6).map(draw).join('')}</div>${ls.length>6?`<button class="lnk" data-fx="types" data-v="${t==='Where to stay'?'stays':t==='Where to eat'?'eat':t==='Getting around'?'transport':'tour'}">See all ${ls.length} →</button>`:''}</div>`).join('')
+  :`<div class="rgrid">${list.length?list.map((l,i)=>draw(l)+(i===3?`<div class="adcell">${slot('search-infeed','mpu','exp')}</div>`:'')).join(''):'<div class="empty">Nothing matches all of those yet. Try removing a filter.</div>'}</div>`;
+ return `<div class="tripbar"><div class="wrap"><div><div class="kick" style="color:var(--gold)">${trip?'Your search':'Search Jamaica'}</div><b>${trip?esc(tripLine()):'Stays, food, beaches, guides and drivers'}</b></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line sm" data-go="home">${trip?'Edit search':'New search'}</button>${trip?`<button class="btn gold sm" data-buildtrip>Build this trip in the planner</button>`:''}</div></div></div>
+ <div class="wrap sres">
+  <details class="fpanel" id="fpanel" ${(S.fopen??matchMedia('(min-width: 961px)').matches)?'open':''}><summary>Filters${(f.regions.length+f.types.length+f.am.length+f.ints.length+(f.budget!=='any'))?` (${f.regions.length+f.types.length+f.am.length+f.ints.length+(f.budget!=='any')})`:''}</summary>
+   <form id="qform" class="qbox"><input type="text" id="q" placeholder="Search names and places" value="${esc(f.q)}" aria-label="Search"><button class="btn sm" type="submit">Go</button></form>
+   <h4>Region</h4><div class="chips">${D.regions.map(r=>chip('regions',r.id,r.name,f.regions.includes(r.id))).join('')}</div>
+   <h4>Type</h4><div class="chips">${D.cats.map(c=>chip('types',c.id,c.name,f.types.includes(c.id))).join('')}</div>
+   <h4>Nightly accommodation budget</h4><div class="chips">${BUD.map(([v,t])=>chip('budget',v,t,f.budget===v)).join('')}</div>${S.q.active&&S.q.tb!=='any'&&nights()?`<h4>Total trip budget</h4><div class="chips"><button class="chip" data-tbonly aria-pressed="${!!f.tbOnly}">Only stays that fit ${esc(TB.find(t=>t[0]===S.q.tb)[1])}</button></div>`:''}
+   <h4>Amenities</h4><div class="chips">${AMEN.map(a=>chip('am',a,a,f.am.includes(a))).join('')}</div>
+   <h4>Interests</h4><div class="chips">${D.interests.map(i=>chip('ints',i,i,f.ints.includes(i))).join('')}</div>
+   <button class="btn ghost sm" data-clear style="margin-top:14px">Clear all filters</button>
+  </details>
+  <div class="rmain">
+   ${sp}
+   ${S.q.active?`<div class="used"><b>How we used your search</b><ul>${[nights()&&`Estimated stay costs for ${nights()} nights and ${S.q.rooms} room${S.q.rooms>1?'s':''}`,S.q.ch>0&&'Family-friendly places first; adults-only stays hidden',(S.q.rooms>=3||party()>=6)&&'Villas suggested for a larger group',S.q.tb!=='any'&&`Stays checked against your total trip budget (${TB.find(t=>t[0]===S.q.tb)[1]}), leaving room for food and activities`,S.q.ints.length&&`Matched to ${S.q.ints.join(', ').toLowerCase()}`].filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="note">Illustrative prices. Dates don't reflect live availability; you confirm with each business.</p></div>`:''}
+   <div class="rtools"><span class="note" style="font-size:15px"><b style="color:var(--ink)">${list.length}</b> ${list.length===1?'place':'places'}${f.regions.length?' in '+esc(f.regions.map(r=>RG(r).name).join(', ')):''}</span>
+    <label class="note">Sort <select id="sortSel" data-sort>${[['rec',S.q.active?'Best fit for your trip':'Recommended'],['plo','Price: low to high'],['phi','Price: high to low'],['az','Name A–Z']].map(([v,t])=>`<option value="${v}"${f.sort===v?' selected':''}>${t}</option>`).join('')}</select></label>
+    <div class="vt" role="group" aria-label="View"><button data-view="list" aria-pressed="${S.view!=='map'}">List</button><button data-view="map" aria-pressed="${S.view==='map'}">Map</button></div></div>
+   ${S.view==='map'?`<div class="mapwrap">${jmap((groups?groups.flatMap(g=>g[1].slice(0,6)):list).filter(l=>!wide(l)))}</div>`:''}
+   ${body}
+   <p class="note" style="margin-top:22px">All businesses are fictional examples. Prices and availability are illustrative; in Phase One, bookings happen on each member's own site with no commission. Sponsored results are paid placements and always marked.</p>
+  </div></div>`;
 };
-
-const LEADNAME={stay:'Hotel enquiry',wedding:'Wedding enquiry',group:'Group travel enquiry',corporate:'Corporate retreat enquiry',tour:'Tour or experience enquiry',table:'Table or group dinner enquiry',event:'Event enquiry'};
-V.member=id=>{const l=L(id)||L('coral-finch');S.member=l.id;const reg=RG(l.region);
+const LEADNAME={concierge:'Concierge introduction',transport:'Transport request',stay:'Hotel enquiry',wedding:'Wedding enquiry',group:'Group travel enquiry',corporate:'Corporate retreat enquiry',tour:'Tour or experience enquiry',table:'Table or group dinner enquiry',event:'Event enquiry'};
+V.member=id=>{const l=L(id)||L('coral-finch');if(S.member!==l.id||!S.m._v){S.m.views++;S.m._v=1}S.member=l.id;if(S.consent==='all'&&S.intent.viewed.at(-1)!==l.id)S.intent.viewed.push(l.id);const reg=RG(l.region);
  const about=l.about||[`${l.name} is a fictional example of a member listing. In production, members write and confirm their own description, photos and visitor information.`];
  const info=l.info||[['Category',C(l.cat).name],['Where',l.area+', '+reg.name],['Good for',l.int.join(', ')||'Everyone'],['Getting there','Details from the member']];
  const exp=l.exp||['What the member offers, in their words','Seasonal details and opening times','A direct way to book or ask'];
@@ -526,7 +542,10 @@ V.member=id=>{const l=L(id)||L('coral-finch');S.member=l.id;const reg=RG(l.regio
  <div class="mb"><div>
   <div class="kick">${esc(C(l.cat).name)} · ${esc(l.area)} · ${esc(reg.name)}</div><h1>${esc(l.name)}</h1>
   <p style="font-family:var(--serif);font-size:21px;margin:12px 0 16px">${esc(l.line)}</p>
-  <div class="chips"><span class="badge free">${l.featured?'JHTA member':'JHTA member · free basic listing'}</span><span class="badge open">Open to visitors</span>${l.featured?'<span class="badge paid">Featured · paid example</span>':''}${l.story?'<span class="badge free">In the annual edition</span>':''}</div>
+  <div class="chips"><span class="badge free">${l.featured?'JHTA member':'JHTA member · free basic listing'}</span><span class="badge open">Open to visitors</span>${l.featured?'<span class="badge paid">Featured · paid example</span>':''}</div>
+  ${l.story||l.mag?'<button class="featin" data-go="magazine" style="margin-top:12px"><i>Our Jamaica</i> As featured in the commemorative edition</button>':''}
+  <div style="margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">${price(l)}${addBtn(l)}</div>
+  ${l.am.length?`<div class="ams" style="margin-top:12px">${l.am.map(a=>`<i style="font-size:13px;padding:4px 9px">${esc(a)}</i>`).join('')}</div>`:''}
   <div class="mcta"><button class="btn" data-out="availability">${['eat'].includes(l.cat)?'Reserve':['resort','boutique','villa'].includes(l.cat)?'Check availability':'Book'} on their site</button><button class="btn ghost" data-lead="${l.lead||'stay'}" data-to="${l.id}">Enquire</button><button class="btn ghost" data-save="${l.id}" aria-pressed="${saved(l.id)}">${saved(l.id)?'Saved to My Jamaica ✓':'Save to My Jamaica'}</button></div>
   <h2>About</h2>${about.map(p=>`<p style="margin-bottom:12px;max-width:40em">${esc(p)}</p>`).join('')}
   <h2>Visitor information</h2><dl class="info">${info.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -541,6 +560,7 @@ V.member=id=>{const l=L(id)||L('coral-finch');S.member=l.id;const reg=RG(l.regio
   <button class="btn light" data-out="availability">${['eat'].includes(l.cat)?'Reserve on their site':['resort','boutique','villa'].includes(l.cat)?'Check availability':'Book on their site'}</button>
   <button class="btn line" data-lead="${l.lead||'stay'}" data-to="${l.id}">Enquire directly</button>
   <button class="btn line" data-out="website">Visit website</button>
+  <button class="btn line" data-addtrip="${l.id}">${inTrip(l.id)?'✓ In your trip':'+ Add to my trip'}</button>
   <button class="btn line" data-save="${l.id}" aria-pressed="${saved(l.id)}">${saved(l.id)?'Saved to My Jamaica ✓':'Save to My Jamaica'}</button>
   <p class="note" style="color:#9fb3a7">Enquiries go only to ${esc(l.name)}.</p>
   <div style="background:var(--cream);padding:12px 0 4px;margin:6px -24px -24px">${slot('member-sidebar','mpu',['resort','boutique','villa'].includes(l.cat)?'exp':l.cat==='eat'?'air':'rest')}<p class="note" style="text-align:center;padding:6px 10px 12px">Member pages never carry a competitor's ad.</p></div>
@@ -586,7 +606,7 @@ const PAGES=[
  ()=>`<div class="pg" style="background:var(--g);color:var(--cream)"><div class="kick" style="color:var(--gold)">Proposed</div><h2 style="color:var(--cream)">Table &amp; Territory</h2><p style="font-family:var(--serif);font-size:19px;color:#dfe6da">A proposed international celebration of Jamaican food, hospitality and culture. Not scheduled.</p><button class="btn gold" data-go="events" style="width:max-content">Register interest</button></div>
   <div class="pg r"><div class="kick">Here for the day?</div><h2>Your day in Jamaica</h2><p style="font-family:var(--serif);font-size:18px">Arriving by ship? Short plans near each port, from members who'll have you back on board in time.</p><button class="btn" data-go="day" style="width:max-content">Plan a day ashore</button><div style="margin-top:auto;display:flex;gap:12px;align-items:center"><span style="width:72px">${qr}</span><span class="note">Sample QR, as printed in the edition</span></div></div>`
 ];
-V.magazine=()=>{const p=Math.min(S.page,PAGES.length-1);return `<div class="phead" style="padding-bottom:10px"><div class="wrap"><div class="kick" style="color:var(--gold)">The commemorative annual edition · Digital preview</div><h1>Our Jamaica, the magazine</h1><p>Turn the pages. Anything that glows is a link to the members and guides inside.</p><div style="margin-top:14px" data-inv><i class="invtag">Digital edition sponsorship</i><span class="badge">Digital edition sponsor</span> <span style="color:#cfd8cc;font-size:14px">Presented by <b style="color:var(--cream)">Harbour &amp; Hill Bank</b> · fictional advertiser</span></div></div></div>
+V.magazine=()=>{const p=Math.min(S.page,PAGES.length-1);return `<div class="phead" style="padding-bottom:10px"><div class="wrap"><div class="kick" style="color:var(--gold)">The commemorative annual edition · Digital preview</div><h1>Our Jamaica, the magazine</h1><p>Turn the pages. Anything that glows is a link to the members and guides inside.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn gold sm" data-reg="edition">${S.edition?'Edition sent (demo) ✓':'Download the digital edition'}</button><button class="btn line sm" data-reg="edition">Get every edition free by email</button></div><div style="margin-top:14px" data-inv><i class="invtag">Digital edition sponsorship</i><span class="badge">Digital edition sponsor</span> <span style="color:#cfd8cc;font-size:14px">Presented by <b style="color:var(--cream)">Harbour &amp; Hill Bank</b> · fictional advertiser</span></div></div></div>
  <div class="flip"><div class="wrap"><div class="book" id="book">${PAGES[p]()}</div>
  <div class="pager"><button class="btn line sm" data-page="-1" ${p===0?'disabled':''} aria-label="Previous spread">←</button><span>Spread ${p+1} of ${PAGES.length}</span><button class="btn line sm" data-page="1" ${p===PAGES.length-1?'disabled':''} aria-label="Next spread">→</button></div>
  <p class="note" style="text-align:center;color:#9fb3a7;margin-top:10px">Editorial mockup · concept images · fictional businesses · sample QR. Print run and distribution depend on funding.</p></div></div>`};
@@ -595,7 +615,7 @@ V.itineraries=()=>`<div class="phead"><div class="wrap"><div class="kick" style=
  <div class="wrap sec"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${D.itins.map(itinCard).join('')}</div></div>`;
 V.itin=id=>{const i=D.itins.find(x=>x.id===id)||D.itins[1];return `<div class="shero" style="height:min(50vh,440px)"><img src="img/${i.img}" alt="" style="view-transition-name:none"><div class="cap"><div class="wrap">${i.sp?'<span class="badge">Sponsored itinerary · example</span>':'<div class="kick" style="color:var(--gold)">Itinerary</div>'}<h1>${esc(i.t)}</h1><p class="dek">${esc(i.d)}</p></div></div></div>
  <div class="wrap sec">${i.sp?sponsorTag(i.sp):''}<div class="days">${i.days.map(([t,ids])=>`<div class="day"><h3>${esc(t)}</h3><ul>${ids.map(id=>`<li><button data-go="member-${id}" style="color:var(--g);font-weight:600;text-align:left">${esc(L(id).name)}</button><span class="note">${esc(L(id).area)}</span></li>`).join('')}</ul></div>`).join('')}</div>
- <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn" data-saveall="${i.id}">Save this itinerary to My Jamaica</button><button class="btn ghost" data-go="itineraries">More itineraries</button></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn" data-tpl="${i.id}">Open in my trip planner</button><button class="btn ghost" data-saveall="${i.id}">Save the places</button><button class="btn ghost" data-go="itineraries">More itineraries</button></div>
  <p class="note" style="margin-top:12px">Fictional businesses. ${i.sp?'Sponsor placeholder; the itinerary choices would stay editorial.':''}</p></div>`};
 
 V.weddings=()=>`<section class="wedband" style="margin-top:0"><div class="t"><span class="badge">Sponsored guide · example</span><h1 style="font-size:clamp(40px,5.4vw,66px)">Getting married in Jamaica</h1><p style="color:#d9e1d6;max-width:30em">Clifftop vows, hill-garden receptions and barefoot dinners on the sand. How to plan it, and the members who can host the weekend.</p>
@@ -626,29 +646,66 @@ V.day=()=>{const p=D.ports.find(x=>x.id===S.port);const near=D.listings.filter(l
   ${[['Things to see and do',see],['Where to eat',eat],['Shopping and makers',shop]].filter(x=>x[1].length).map(([t,list])=>`<div class="sec" style="padding-top:36px"><div class="sh"><div><h2 style="font-size:30px">${t}</h2></div></div><div class="grid">${list.map(l=>card(l)).join('')}</div></div>`).join('')}
   <p class="note" style="margin-top:20px">Fictional businesses. In production, eligible on-island mobile campaigns and port partners could bring day visitors here.</p></div>`};
 
-V.my=()=>{const pr=S.prof;const filled=[S.user,pr.int.length,pr.regions.length,pr.month,pr.market,pr.accom].filter(Boolean).length;const pct=Math.round(filled/6*100);
- const next=!S.user?null:!pr.int.length?['int','What do you love most?']:!pr.month?['month','When are you thinking of travelling?']:!pr.market?['market','Where will you be travelling from?']:!pr.accom?['accom','What kind of place do you like to stay in?']:!pr.regions.length?['regions','Any regions you have your heart set on?']:null;
- const days=[1,2,3];
- return `<div class="myhead"><div class="wrap" style="display:flex;justify-content:space-between;gap:20px;align-items:end;flex-wrap:wrap"><div><div class="kick" style="color:var(--gold)">${S.user?'Signed in as '+esc(S.user.email)+' (demo)':'Free · no account needed to browse'}</div><h1>My Jamaica</h1><p style="color:#cfd8cc;margin-top:8px;max-width:36em">${S.user?'Your saves, plans, offers and preferences in one place.':'Save places and plan your days now. Create My Jamaica to keep them, get matched offers and pick up where you left off on any device.'}</p></div>
-  ${S.user?'':'<button class="btn gold" data-reg="join">Create My Jamaica, free</button>'}</div></div>
- <div class="wrap mygrid"><div>
-  ${next?`<div class="panel" style="background:var(--sand);border-color:#e3cf9d"><div class="kick">One more thing · optional</div><h2>${next[1]}</h2>${profField(next[0])}<p class="note" style="margin-top:8px">It helps us show you the right places and offers. Skip it if you like.</p></div>`:''}
-  <div class="panel"><h2>Saved (${S.saved.length})</h2>${S.saved.length?S.saved.map(id=>{const l=L(id);const d=days.find(x=>S.itin[x].includes(id))||'';return `<div class="minicard">${l.img?`<div class="ph"><img src="img/${l.img}" alt=""></div>`:art(l.art||l.cat)}<div><button data-go="member-${id}" style="all:unset;cursor:pointer"><b>${esc(l.name)}</b></button><span class="note" style="display:block">${esc(C(l.cat).name)} · ${esc(l.area)}</span></div><div style="display:flex;gap:6px;align-items:center"><select data-day="${id}" aria-label="Add ${esc(l.name)} to a day"><option value="">Add to day</option>${days.map(x=>`<option value="${x}"${d==x?' selected':''}>Day ${x}</option>`).join('')}</select><button class="save" style="position:static" data-save="${id}" aria-pressed="true" aria-label="Remove">${heart}</button></div></div>`}).join(''):`<p class="note" style="font-size:15px">Nothing saved yet. Tap the heart on any place, or <button class="lnk" data-go="find" style="padding:0;min-height:0">start exploring</button>.</p>`}</div>
-  <div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h2>Itinerary</h2><input type="text" id="tripName" value="${esc(S.trip)}" aria-label="Trip name" style="max-width:280px"></div>
-   <div class="days" style="margin-top:12px">${days.map(x=>`<div class="day"><h3>Day ${x}</h3><ul>${S.itin[x].map(id=>`<li><button data-go="member-${id}" style="all:unset;cursor:pointer;font-weight:600;color:var(--g)">${esc(L(id).name)}</button><button data-unday="${x}:${id}" aria-label="Remove from day">×</button></li>`).join('')||'<li style="background:none;padding:0" class="note">Add saved places to this day</li>'}</ul></div>`).join('')}</div>
-   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn sm" data-savetrip>Save this trip</button><button class="btn sm ghost" data-go="itineraries">Borrow an itinerary</button></div>
-   ${S.trips.length?`<h3 style="font-size:20px;color:var(--g);margin-top:18px">Upcoming trips</h3>${S.trips.map(t=>`<div class="lead"><b>${esc(t.name)}</b> · ${t.n} places${t.month?' · '+esc(t.month):''}</div>`).join('')}`:''}</div>
-  <div class="panel"><h2>Offers for you</h2><div class="offers" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${myOffers().slice(0,3).map(o=>offerCard(o)).join('')}</div></div>
-  <div class="panel"><h2>Your enquiries</h2>${S.leads.length?S.leads.map(x=>`<div class="lead"><b>${esc(LEADNAME[x.type]||'Enquiry')}</b> to ${esc(x.to.map(id=>L(id)?.name||'Our Jamaica events team').join(', '))} <span class="note">· sent just now (simulated). They'll reply to you directly.</span></div>`).join(''):'<p class="note" style="font-size:15px">When you enquire with a member, it appears here.</p>'}</div>
+const CHECK=[['pickup','Airport pickup','transport'],['stay','Where you stay','stay'],['car','Car or driver','transport'],['eat','Restaurants','eat'],['beach','Beach time','beach'],['tour','Excursions','tour'],['wellness','Spa and wellness','wellness'],['culture','Culture','culture'],['nightlife','Nightlife','nightlife'],['return','Return transfer','transport']];
+const checkDone=k=>{const all=S.plan.d.flat();if(k==='stay')return !!S.plan.stay;if(['pickup','car','return'].includes(k))return all.some(x=>x.kind===k);return all.some(x=>L(x.id)?.cat===k)};
+const dayLabel=i=>{if(!S.q.arr)return `Day ${i+1}`;const d=new Date(S.q.arr+'T12:00');d.setDate(d.getDate()+i);return `Day ${i+1} · ${d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'})}`};
+const KINDN={pickup:'Airport pickup',car:'Car hire',return:'Return transfer'};
+const estPanel=()=>{const n=Math.max(S.plan.d.length-1,1),pp=party(),st=S.plan.stay&&L(S.plan.stay);const rows=[];if(st){const rm=st.cat==='villa'?1:S.q.rooms;rows.push([`${st.name} · ${n} night${n>1?'s':''} × ${st.cat==='villa'?'whole villa':rm+' room'+(rm>1?'s':'')}`,st.p*n*rm])}
+ S.plan.d.flat().forEach(x=>{const l=L(x.id);if(!l.p)return;let c;if(l.cat==='transport')c=x.kind==='car'?l.p*S.plan.d.length:l.p;else c=l.p*pp;rows.push([`${x.kind?KINDN[x.kind]+' · ':''}${l.name}${l.cat==='transport'?'':` × ${pp}`}`,c])});
+ const tot=rows.reduce((a,r)=>a+r[1],0);const cap=S.q.tb!=='any'?TBMAX[S.q.tb]:0;
+ return `<div class="panel estp" style="margin-top:18px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end"><h2>Trip estimate</h2><span class="note">Illustrative prices · flights not included · confirm with each business</span></div>
+  ${rows.length?`<table><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">US$${r[1].toLocaleString('en-US')}</td></tr>`).join('')}<tr><td><b>Estimated total for ${pp} traveler${pp>1?'s':''}</b></td><td class="n"><b>US$${tot.toLocaleString('en-US')}</b></td></tr></tbody></table>
+  ${cap&&cap<Infinity?`<div class="meter" style="margin-top:12px"><i style="width:${Math.min(100,tot/cap*100)}%;background:${tot>cap?'#b5643c':'var(--gold)'}"></i></div><p class="note">${tot<=cap?`US$${(cap-tot).toLocaleString('en-US')} left in your total budget of ${esc(TB.find(t=>t[0]===S.q.tb)[1])}`:`About US$${(tot-cap).toLocaleString('en-US')} over your total budget`}</p>`:`<p class="note" style="margin-top:8px">Set a total trip budget in your search to track it here.</p>`}`:'<p class="note" style="font-size:15px">Add a stay and activities to see an estimate.</p>'}</div>`};
+const myTabs=[['plan','Trip planner'],['saved','Saved'],['offers','Offers'],['enq','Enquiries'],['prof','Profile and privacy']];
+V.my=()=>{const t=S.tab;const done=CHECK.filter(c=>checkDone(c[0])).length;
+ let body='';
+ if(t==='plan'){const st=S.plan.stay&&L(S.plan.stay);
+  body=`<div class="planhead"><input type="text" id="tripName" value="${esc(S.trip)}" aria-label="Trip name" class="tname">
+   <div class="pmeta"><label>Arrive<input type="date" id="pArr" value="${esc(S.q.arr)}"></label><label>Depart<input type="date" id="pDep" value="${esc(S.q.dep)}"></label><span class="stepper"><button data-days="-1" aria-label="Fewer days">−</button><b>${S.plan.d.length} days</b><button data-days="1" aria-label="More days">+</button></span><span class="note">${esc(`${S.q.ad} adult${S.q.ad>1?'s':''}${S.q.ch?`, ${S.q.ch} child${S.q.ch>1?'ren':''}`:''}`)}</span></div></div>
+  <div class="cbanner"><div><b>Help me plan my Jamaica trip</b><span style="color:#cfd8cc;font-size:15px">Share your dates, budget and what you love. We introduce you to the members you choose: stays, drivers, guides and tables.</span></div><button class="btn gold" data-lead="concierge">Start a planning request</button></div>
+  ${S.plan.d.every(d=>!d.length)&&!st?`<div class="panel"><h2>Start your trip</h2><p class="note" style="font-size:15px;margin-bottom:12px">Pick a curated trip to start from, or build from scratch with the checklist below.</p><button class="flag" data-tpl="five"><div class="ph"><img src="img/coast-tall.jpg" alt=""></div><span><em class="badge">Complete demonstration</em><b>Five days in Jamaica, every detail planned</b><i>Airport pickup to return transfer: a stay, a car, tables, beaches, an excursion, a spa morning and a night out</i></span></button><div class="tpls">${D.itins.filter(i=>!['honeymoon','five'].includes(i.id)).map(i=>`<button data-tpl="${i.id}"><div class="ph"><img src="img/${i.img}" alt=""></div><span><b>${esc(i.t)}</b><i>${esc(i.d)}</i></span></button>`).join('')}</div></div>`:''}
+  <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end"><h2>Your trip checklist</h2><span class="note">${done} of ${CHECK.length} covered</span></div><div class="meter"><i style="width:${done/CHECK.length*100}%"></i></div>
+   <div class="checks">${CHECK.map(([k,n])=>`<div class="chk${checkDone(k)?' ok':''}"><span>${checkDone(k)?'✓':'○'}</span><b>${n}</b>${checkDone(k)?'':`<button class="lnk" data-need="${k}">Add</button>`}</div>`).join('')}</div></div>
+  <div class="panel staycard"><div><div class="kick">Where you're staying</div>${st?`<b class="sn">${esc(st.name)}</b><span class="note">${esc(st.area)} · ${price(st).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()}</span>`:'<p class="note" style="font-size:15px">No stay chosen yet.</p>'}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${st?`<button class="btn sm ghost" data-go="member-${st.id}">View</button><button class="btn sm ghost" data-unstay>Remove</button>`:''}<button class="btn sm" data-need="stay">${st?'Change':'Find a stay'}</button></div></div>
+  <div class="pdays">${S.plan.d.map((day,i)=>`<div class="pday"><h3>${dayLabel(i)}</h3><ul>${day.map((x,j)=>{const l=L(x.id);return `<li><div><b>${esc(KINDN[x.kind]||l.name)}</b><span class="note">${x.kind?esc(l.name):esc(C(l.cat).name)}</span></div><span class="pctl"><button data-mv="${i}:${j}:-1" aria-label="Move up" ${j===0?'disabled':''}>↑</button><button data-mv="${i}:${j}:1" aria-label="Move down" ${j===day.length-1?'disabled':''}>↓</button><select data-mvday="${i}:${j}" aria-label="Move to day">${S.plan.d.map((_,k)=>`<option value="${k}"${k===i?' selected':''}>Day ${k+1}</option>`).join('')}</select><button data-rm="${i}:${j}" aria-label="Remove">×</button></span></li>`}).join('')}</ul>
+   <div class="padd">${S.saved.filter(id=>!inTrip(id)&&!STAYS.includes(L(id).cat)).length?`<select data-addday="${i}" aria-label="Add a saved place to day ${i+1}"><option value="">+ Add a saved place</option>${S.saved.filter(id=>!inTrip(id)&&!STAYS.includes(L(id).cat)).map(id=>`<option value="${id}">${esc(L(id).name)}</option>`).join('')}</select>`:''}<button class="lnk" data-findday="${i}">Find something</button></div></div>`).join('')}</div>
+  ${estPanel()}
+  <div class="pact"><button class="btn" data-savetrip>${S.trips.some(x=>x.name===S.trip)?'Update saved trip':'Save this trip'}</button><button class="btn ghost" data-reg="emailtrip">Email me this itinerary</button><button class="btn ghost" data-lead="concierge">Help me plan my Jamaica</button><button class="btn ghost" data-cleartrip>Start over</button></div>
+  ${S.trips.length?`<div class="panel" style="margin-top:18px"><h2>Saved trips</h2>${S.trips.map((x,i)=>`<div class="lead" style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span><b>${esc(x.name)}</b> · ${x.plan.d.length} days · ${x.n} items</span><button class="btn sm ghost" data-loadtrip="${i}">Open</button></div>`).join('')}</div>`:''}`}
+ if(t==='saved')body=`<div class="panel"><h2>Saved (${S.saved.length})</h2>${S.saved.length?`<div class="rgrid">${S.saved.map(id=>rcard(L(id))).join('')}</div>`:`<p class="note" style="font-size:15px">Nothing saved yet. Tap the heart on any place. <button class="lnk" data-go="find" style="padding:0;min-height:0">Start exploring</button></p>`}</div>`;
+ if(t==='offers')body=`<div class="panel"><h2>Offers for you</h2><div class="offers" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${myOffers().map(o=>offerCard(o)).join('')}</div></div>`;
+ if(t==='enq')body=`<div class="panel"><h2>Your enquiries</h2>${S.leads.length?S.leads.map(x=>`<div class="lead"><b>${esc(LEADNAME[x.type]||'Enquiry')}</b> to ${esc(x.to.map(id=>L(id)?.name||'Our Jamaica events team').join(', '))} <span class="note">· sent just now (simulated). They reply to you directly.</span></div>`).join(''):'<p class="note" style="font-size:15px">When you enquire with members, it appears here.</p>'}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn sm" data-lead="concierge">Help me plan my Jamaica</button><button class="btn sm ghost" data-lead="transport">Book a transfer</button><button class="btn sm ghost" data-lead="tour">Ask about an excursion</button></div></div>`;
+ if(t==='prof')body=profTab();
+ return `<div class="myhead"><div class="wrap" style="display:flex;justify-content:space-between;gap:20px;align-items:end;flex-wrap:wrap"><div><div class="kick" style="color:var(--gold)">${S.user?'Signed in as '+esc(S.user.email)+' (demo)':'Free · no account needed to plan'}</div><h1>My Jamaica</h1></div>${S.user?'':'<button class="btn gold" data-reg="join">Create My Jamaica, free</button>'}</div>
+  <div class="wrap"><div class="mytabs" role="tablist">${myTabs.map(([k,n])=>`<button role="tab" data-tab="${k}" aria-selected="${t===k}">${n}${k==='saved'?` (${S.saved.length})`:''}</button>`).join('')}</div></div></div>
+ <div class="wrap" style="padding-top:24px">${body}</div>`;
+};
+const PARTY=['Couple','Family with children','Friends','Solo','Group or retreat'];
+const DUR=['A weekend','4–6 nights','A week','Two weeks or more'];
+const FOODP=['Local cookshops','Fine dining','Seafood','Vegetarian-friendly','Rum and cocktails'];
+const ACTP=['Beaches','Rivers and waterfalls','Hiking','Music and nightlife','Spa','Culture and history','Golf'];
+const profTab=()=>{const pr=S.prof;const fields=[['email',!!S.user],['market',pr.market],['month',pr.month],['dur',pr.dur],['budget',pr.budget],['accom',pr.accom],['regions',pr.regions.length],['party',pr.party],['food',pr.food.length],['acts',pr.acts.length]];const pct=Math.round(fields.filter(f=>f[1]).length/fields.length*100);
+ const multi=(k,list)=>`<div class="chips">${list.map(v=>`<button class="chip" data-pm="${k}" data-v="${esc(v)}" aria-pressed="${pr[k].includes(v)}">${esc(v)}</button>`).join('')}</div>`;
+ const sel=(k,list,lab)=>`<div class="f"><label for="pf_${k}">${lab}</label><select id="pf_${k}" data-prof="${k}"><option value="">Choose…</option>${list.map(v=>`<option${pr[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></div>`;
+ const I=S.intent;
+ return `<div class="mygrid" style="padding-top:0"><div>
+  <div class="panel"><h2>Your travel profile</h2><div class="meter"><i style="width:${pct}%"></i></div><p class="note">${pct}% complete · every field is optional, and you can change or clear it any time</p>
+   <div class="row2" style="margin-top:10px">${sel('market',MARKETS,'Travelling from')}${sel('month',MONTHS,'Travel month')}${sel('dur',DUR,'Trip length')}${sel('budget',BUD.slice(1).map(b=>b[1]),'Budget per night')}${sel('accom',ACCOM,'Places to stay')}${sel('party',PARTY,'Who\'s travelling')}</div>
+   <h3 class="ph3">Regions</h3>${profField('regions')}
+   <h3 class="ph3">Interests</h3>${profField('int')}
+   <h3 class="ph3">Food and drink</h3>${multi('food',FOODP)}
+   <h3 class="ph3">Activities</h3>${multi('acts',ACTP)}</div>
+  <div class="panel"><h2>What Our Jamaica has learned</h2>${S.consent==='all'?`<p class="note" style="font-size:15px">From your browsing in this demo, with personalisation turned on.</p>
+   <div class="lead"><b>Searches:</b> ${I.searches.length?esc(I.searches.slice(-3).join(' · ')):'none yet'}</div><div class="lead"><b>Places considered:</b> ${I.viewed.length?esc([...new Set(I.viewed)].slice(-5).map(id=>L(id).name).join(', ')):'none yet'}</div><div class="lead"><b>Saved:</b> ${S.saved.length} places · <b>Trips:</b> ${S.trips.length} · <b>Visits:</b> ${I.visits}</div>
+   <button class="btn sm ghost" data-forget style="margin-top:10px">Clear my browsing history</button>`:`<p class="note" style="font-size:15px">Personalisation is off, so we don't remember your searches or the places you look at. Turn it on below to get recommendations that fit.</p>`}</div>
  </div><div>
-  <div class="panel"><h2>Your profile</h2><div class="meter"><i style="width:${pct}%"></i></div><p class="note">${pct}% complete · everything here is optional</p>
-   <h3 style="font-size:18px;color:var(--g);margin:16px 0 8px">Interests</h3>${profField('int')}
-   <h3 style="font-size:18px;color:var(--g);margin:16px 0 8px">Regions</h3>${profField('regions')}
-   <div class="f" style="margin-top:14px"><label class="note" for="pmonth" style="font-weight:700;color:var(--g2)">Travel month</label>${profField('month')}</div>
-   <div class="f" style="margin-top:10px"><label class="note" for="pmarket" style="font-weight:700;color:var(--g2)">Travelling from</label>${profField('market')}</div>
-   <div class="f" style="margin-top:10px"><label class="note" for="paccom" style="font-weight:700;color:var(--g2)">Places to stay</label>${profField('accom')}</div>
-  </div>
-  <div class="panel"><h2>Messages from us</h2>${comms()}<p class="note" style="margin-top:10px">Separate from enquiries: members only get your details when you send them an enquiry. Advertisers never receive your details.</p><button class="lnk" data-go="privacy">Privacy and preferences →</button><details style="margin-top:10px"><summary class="lnk" style="cursor:pointer">See a sample newsletter</summary><div style="margin-top:10px">${newsletter()}</div></details></div>
+  <div class="panel"><h2>Your permissions</h2><p class="note">Each one is separate. Change them any time.</p>
+   <div class="tog"><span>Personalisation and analytics<small>Remember searches and places viewed to tailor recommendations</small></span><button role="switch" data-consent aria-checked="${S.consent==='all'}" aria-label="Personalisation and analytics"></button></div>
+   ${comms()}
+   <div class="tog"><span>Member enquiries<small>Asked separately each time you contact a member. Only the members you choose get your details.</small></span><span class="badge free" style="flex:none">Per enquiry</span></div>
+   <p class="note" style="margin-top:10px">Advertisers never receive your personal details.</p>
+   <details style="margin-top:10px"><summary class="lnk" style="cursor:pointer">See a sample newsletter</summary><div style="margin-top:10px">${newsletter()}</div></details></div>
   <div class="panel" style="background:var(--sage)"><h2>Try a traveler</h2><p class="note" style="font-size:15px">For the demo: load a fictional profile and watch the site change.</p><div style="display:grid;gap:8px;margin-top:10px"><button class="btn sm" data-persona="wed">Planning a wedding</button><button class="btn sm ghost" data-persona="food">Food and music weekend</button><button class="btn sm ghost" data-persona="family">Family beach week</button></div></div>
  </div></div>`};
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December','Not sure yet'];
@@ -676,10 +733,8 @@ V.members=()=>`<div class="phead"><div class="wrap"><div class="kick" style="col
   <div class="tier"><span class="badge">Complimentary</span><h3>Member promotion</h3><p>JHTA nominates members for complimentary promotion, once agreed sponsorship revenue is collected and delivery is funded.</p></div>
   <div class="tier"><span class="badge paid">Optional, paid</span><h3>Stand out</h3><p>Buy only what you need, quoted in writing:</p><ul><li>Featured listings and guide features</li><li>Sponsored stories and video</li><li>Digital advertising and co-op campaigns</li><li>Offers to opted-in travelers</li></ul></div>
  </div></div>
- <div class="wrap sec"><div class="sh"><div><h2>Updating your listing takes minutes</h2><p>Edit on the left, see it on the right. In production, our team helps you set up and checks what goes live.</p></div></div>
-  <div class="editor"><form class="panel" id="editor" style="margin:0"><div class="f"><label for="eName">Business name</label><input type="text" id="eName" value="Your business name"></div><div class="f"><label for="eLine">One line about you</label><input type="text" id="eLine" value="What makes a visit special, in a sentence."></div><div class="row2"><div class="f"><label for="eCat">Type</label><select id="eCat">${D.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="f"><label for="eReg">Region</label><select id="eReg">${D.regions.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select></div></div><div class="f"><label for="eOffer">Current offer (optional)</label><input type="text" id="eOffer" value=""></div><p class="note">Prototype: nothing is saved or sent.</p></form>
-  <div id="preview" style="max-width:420px"></div></div></div>
- <div class="wrap sec"><div class="sh"><div><h2>Enquiries, straight to you</h2><p>Travelers who ask you something directly. Fictional examples.</p></div></div>
+ <div class="wrap sec" id="onboard"><div class="sh"><div><h2>List your business in four steps</h2><p>Members add and update their own details; our team checks and helps. JHTA doesn't administer it.</p></div></div>${onb()}</div>
+ <div class="wrap sec"><div class="sh"><div><h2>Enquiries, straight to you</h2><p>Travelers who ask you something directly. Fictional examples.</p></div><button class="btn" data-go="portal">Open the member portal (demo)</button></div>
   <div class="box"><table class="stack"><thead><tr><th>Type</th><th>From</th><th>Details</th><th>Came via</th></tr></thead><tbody>
   ${[['Wedding','Couple, Toronto','90 guests, spring, ceremony and reception','Weddings guide'],['Hotel stay','Family of four, New Jersey','Five nights, summer','South Coast story'],['Group dinner','Retreat group of 14','One evening, private yard','My Jamaica itinerary'],['Corporate retreat','Company, London','30 people, three nights','Group travel page']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <div class="tiers" style="margin-top:18px"><div class="tier"><h3>Insights</h3><p>Visits, listing views, clicks to your site and enquiries, every month. Clicks aren't bookings.</p><button class="lnk" data-go="report" style="text-align:left">Sample report →</button></div><div class="tier"><h3>Your past guests</h3><p>Invite guests who opted in back with an offer. Your list stays yours and is never shared with other members.</p></div><div class="tier"><h3>JHTA's role</h3><p>Opens doors and encourages members to join. No staff to provide, no sales quota.</p></div></div></div>`;
@@ -712,7 +767,7 @@ V.advertise=()=>`<div class="phead"><div class="wrap"><div class="kick" style="c
   <figure style="margin:28px 0 0">${ad('fin','lb')}<figcaption class="note" style="text-align:center;margin-top:6px">Financial services partner · 728×90 leaderboard</figcaption></figure>
   <div class="gal" style="margin-top:28px"><figure>${ad('bev','hp')}<figcaption>Beverage sponsor · 300×600 half page</figcaption></figure><figure><div style="padding-top:6px">${newsletter()}</div><figcaption>Newsletter with a sponsor slot</figcaption></figure><figure><div class="box"><span class="badge">Category takeover</span><p style="margin:10px 0">${'Eat and drink, presented by Copper Cane Rum: a branded header on the category, display across it and a sponsored series.'}</p><button class="btn sm" data-cat="eat">See it live</button></div><div class="box" style="margin-top:12px"><span class="badge">Digital magazine sponsor</span><p style="margin:10px 0">The digital edition, presented by Harbour &amp; Hill Bank.</p><button class="btn sm" data-go="magazine">See it live</button></div></figure></div></div>
  <div class="wrap sec"><div class="sh"><div><h2>From the magazine to a member's front door</h2><p>How one hotel takes part across the platform. Lantern Cove Lodge is a fictional member.</p></div></div>
-  <div class="plans" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[['In print','A full page in the annual edition, with a QR code','magazine',1],['On the website','Display ads on beach and wedding pages','find'],['In an itinerary','Day one of the Negril long weekend','itin-negril-long'],['On its listing','A featured listing that sends travelers to its own site','member-lantern-cove'],['In an audience campaign','Video and mobile to opted-in beach and honeymoon travelers','board']].map(([t,d,g,pg])=>`<div class="planc"><h3>${t}</h3><p class="note" style="font-size:15px">${d}</p><button class="lnk" data-go="${g}"${pg?' data-page3':''} style="text-align:left">See it →</button></div>`).join('')}</div>
+  <div class="plans" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[['In print','A full page in the annual edition, with a QR code','magazine',1],['On the website','Display ads on beach and wedding pages','find'],['In an itinerary','Day one of the Negril long weekend','itin-negril-long'],['On its listing','A featured listing that sends travelers to its own site','member-lantern-cove'],['In an audience campaign','Video and mobile to opted-in beach and honeymoon travelers',V.board?'board':'portal']].map(([t,d,g,pg])=>`<div class="planc"><h3>${t}</h3><p class="note" style="font-size:15px">${d}</p><button class="lnk" data-go="${g}"${pg?' data-page3':''} style="text-align:left">See it →</button></div>`).join('')}</div>
   <style>@media(max-width:1000px){.plans[style*="repeat(5"]{grid-template-columns:1fr 1fr!important}}@media(max-width:520px){.plans[style*="repeat(5"]{grid-template-columns:1fr!important}}</style></div>
  <div class="wrap sec"><div class="sh"><div><h2>Every level of spend</h2><p>From a free listing to a founding partnership. Prices quoted in writing.</p></div></div>
   <div class="levels">
@@ -724,86 +779,174 @@ V.advertise=()=>`<div class="phead"><div class="wrap"><div class="kick" style="c
   </div></div>
  <div class="wrap sec"><div class="give" style="background:var(--sage);border-color:var(--sage);margin-top:0"><span class="badge dark">Built to grow</span><p style="font-size:15px">Every placement is a named slot in standard sizes, ready for direct sales, programmatic and private marketplace demand. Ads are always labelled, member pages never carry a competitor's ad, and advertisers never receive travelers' personal details. This prototype has no live ad technology or tracking.</p><button class="btn sm" data-invtoggle>${S.inv?'Hide':'Show'} inventory</button></div></div>`;
 
+// ---------- member portal ----------
+const FAKE_LEADS=[['Wedding enquiry','Couple, Toronto','May · 90 guests','Weddings guide','Replied'],['Hotel enquiry','Family of four, New Jersey','July · 5 nights','Search: Negril family','New'],['Concierge introduction','Couple, London','March · 7 nights','Help me plan my Jamaica','Replied'],['Group travel enquiry','Reunion group of 18','August · 4 nights','Group travel page','New'],['Hotel enquiry','Two friends, Miami','February · 3 nights','Magazine QR','Replied']];
+const PORTAL_M=['lantern-cove','sandpiper','coral-finch','tidewater','island-drivers'];
+V.portal=()=>{const m=L(S.portalM)||L('lantern-cove');const mine=S.leads.filter(x=>x.to.includes(m.id));const clicks=S.clicks.filter(c=>c.id===m.id).length;
+ return `<div class="phead" style="background:#071d16"><div class="wrap"><div class="kick" style="color:var(--gold)">Member portal · demo</div><h1>Leads and results</h1><p>What a participating business sees when it signs in. Fictional data, plus anything you've done in this demo.</p>
+  <label style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;color:var(--cream)">Viewing as <select data-portal style="width:auto;max-width:100%">${PORTAL_M.map(id=>`<option value="${id}"${id===m.id?' selected':''}>${esc(L(id).name)}</option>`).join('')}</select></label></div></div>
+ <div class="wrap sec"><div class="kpis"><div class="kpi"><b>${(1240+mine.length*3).toLocaleString('en-US')}</b><span>Profile views, 30 days</span></div><div class="kpi"><b>${186+(saved(m.id)?1:0)}</b><span>Saves to My Jamaica</span></div><div class="kpi" style="background:var(--g)"><b style="color:var(--cream)">${212+clicks}</b><span style="color:#cfd8cc">Referrals to your site</span></div><div class="kpi"><b>${FAKE_LEADS.length+mine.length}</b><span>Qualified enquiries</span></div></div>
+  <p class="note" style="margin-top:8px">Fictional demonstration figures. Referrals are clicks to your own site, not bookings. In Phase One you pay no commission on bookings you take directly.</p>
+  <div class="box" style="margin-top:18px"><h3>Enquiries</h3><table class="stack"><thead><tr><th>Type</th><th>Traveler</th><th>Plans</th><th>Came from</th><th>Status</th></tr></thead><tbody>
+  ${mine.slice().reverse().map(x=>`<tr style="background:#fbf3df"><td>${esc(LEADNAME[x.type]||'Enquiry')}</td><td>${esc(x.data?.name||'Demo traveler')}</td><td>${esc([x.data?.date,x.data?.guests&&x.data.guests+' people'].filter(Boolean).join(' · ')||'See message')}</td><td>This demo</td><td><span class="badge">New</span></td></tr>`).join('')}
+  ${FAKE_LEADS.map(r=>`<tr>${r.slice(0,4).map(c=>`<td>${esc(c)}</td>`).join('')}<td><span class="badge ${r[4]==='New'?'':'free'}">${r[4]}</span></td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin-top:8px">Travelers chose to share these details with you. Reply from your own email; the booking is yours.</p></div>
+  <div class="dgrid"><div class="box"><h3>Where your interest comes from</h3>${bars([['Search',34],['Magazine QR',22],['Curated trips',18],['Newsletter',14],['Ads and social',12]])}</div>
+   <div class="box"><h3>Ideas for next month</h3><ul style="padding-left:18px;margin:0;display:grid;gap:8px"><li>Most of your views come from family searches for Negril. Lead your listing with family rooms.</li><li>Magazine readers convert best. Add a QR offer in the next edition.</li><li>Travelers who save you also save beach clubs. A beach-day package would fit.</li></ul></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px"><button class="btn" data-go="members">Edit your listing</button><button class="btn ghost" data-go="advertise">Promotion options</button><button class="btn ghost" data-go="member-${m.id}">See your public profile</button></div></div>`};
+
+// ---------- onboarding ----------
+const ONB_AM=['Beachfront','Pool','Family-friendly','Adults only','Spa','Breakfast included','Kitchen','Wedding venue','Airport transfer','Wi-Fi','Wheelchair access','Parking'];
+const onb=()=>{const o=S.onb,d=o.d;const st=o.step;const v=k=>esc(d[k]??'');
+ const steps=['Your business','Services','Offers','Contact'];
+ let b='';
+ if(st===1)b=`<div class="row2"><div class="f"><label for="o_name">Business name</label><input type="text" id="o_name" data-o="name" value="${v('name')}"></div><div class="f"><label for="o_cat">Category</label><select id="o_cat" data-o="cat">${D.cats.map(c=>`<option value="${c.id}"${d.cat===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+  <div class="f"><label for="o_reg">Region</label><select id="o_reg" data-o="region">${D.regions.map(r=>`<option value="${r.id}"${d.region===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div><div class="f"><label for="o_town">Town or area</label><input type="text" id="o_town" data-o="town" value="${v('town')}"></div></div>
+  <div class="f"><label for="o_web">Website</label><input type="text" id="o_web" data-o="web" value="${v('web')}" placeholder="yourbusiness.com"></div><div class="f"><label for="o_line">One line about you</label><input type="text" id="o_line" data-o="line" value="${v('line')}"></div>`;
+ if(st===2)b=`<div class="f"><label for="o_svc">Services you offer</label><textarea id="o_svc" data-o="svc">${v('svc')}</textarea></div><h4 class="ph3">Amenities</h4><div class="chips">${ONB_AM.map(a=>`<button type="button" class="chip" data-oam="${esc(a)}" aria-pressed="${(d.am||[]).includes(a)}">${esc(a)}</button>`).join('')}</div>
+  <div class="f" style="margin-top:12px"><label for="o_status">Operating status</label><select id="o_status" data-o="status">${['Open and welcoming visitors','Partly open','Reopening soon'].map(x=>`<option${d.status===x?' selected':''}>${x}</option>`).join('')}</select></div>`;
+ if(st===3)b=`<div class="f"><label for="o_offer">A promotional offer <span class="note">(optional)</span></label><input type="text" id="o_offer" data-o="offer" value="${v('offer')}" placeholder="e.g. Fifth night free in June"></div>
+  <h4 class="ph3">Interested in paid promotion? <span class="note">(optional, no obligation)</span></h4><div class="chips">${['Featured listing','Display advertising','Sponsored story or video','Newsletter','Magazine advertising','Events'].map(a=>`<button type="button" class="chip" data-oint="${esc(a)}" aria-pressed="${(d.ints||[]).includes(a)}">${esc(a)}</button>`).join('')}</div>
+  <p class="note" style="margin-top:10px">Your basic listing is free either way. Paid options are quoted separately, in writing.</p>`;
+ if(st===4)b=`<div class="privnote"><b>Private.</b> Everything on this step It's kept in the member record for the Our Jamaica team and is never shown on your public listing or shared with advertisers.</div><h4 class="ph3">Authorised contact</h4><div class="row2"><div class="f"><label for="o_cn">Name</label><input type="text" id="o_cn" data-o="cn" value="${v('cn')}"></div><div class="f"><label for="o_cr">Role</label><input type="text" id="o_cr" data-o="cr" value="${v('cr')}"></div><div class="f"><label for="o_ce">Email</label><input type="email" id="o_ce" data-o="ce" value="${v('ce')}"></div><div class="f"><label for="o_cp">Phone</label><input type="text" id="o_cp" data-o="cp" value="${v('cp')}"></div></div>
+  <h4 class="ph3">Ownership and operator <span class="note">(optional, voluntary)</span></h4><div class="row2"><div class="f"><label for="o_own">Owner or operating company</label><input type="text" id="o_own" data-o="own" value="${v('own')}"></div><div class="f"><label for="o_loc">Locally owned?</label><select id="o_loc" data-o="loc">${['Prefer not to say','Yes','No','Partly'].map(x=>`<option${d.loc===x?' selected':''}>${x}</option>`).join('')}</select></div></div>
+  <label class="ck"><input type="checkbox" id="o_auth"${d.auth?' checked':''}><span>I'm authorised to list this business and keep its details up to date.</span></label>`;
+ if(st===5)b=`<div class="give" style="margin:0;background:var(--sage);border-color:var(--sage)"><span class="badge open">Submitted · demo</span><p style="font-size:15px"><b>${esc(d.name||'Your business')}</b> is in the review queue. Our team checks new listings and helps with photos, so JHTA doesn't have to. Your complimentary basic listing goes live once it's approved.${(d.ints||[]).length?` We'll follow up separately about: ${esc(d.ints.join(', '))}.`:''}</p><span></span></div><button class="btn ghost sm" data-onbreset style="margin-top:12px">List another business</button>`;
+ return `<div class="editor"><div class="panel" style="margin:0">${st<5?`<div class="wsteps">${steps.map((_,i)=>`<i class="${i<st?'on':''}"></i>`).join('')}</div><div class="kick">Step ${st} of 4 · ${steps[st-1]}</div>`:''}${b}
+  ${st<5?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">${st>1?'<button class="btn ghost" data-onb="-1">Back</button>':''}<button class="btn" data-onb="1">${st===4?'Submit for review':'Next'}</button>${st===1?'<button class="btn ghost" data-onbdemo>Fill with sample business</button>':''}</div><p class="note" style="margin-top:8px">Prototype: nothing is saved or sent.</p>`:''}</div>
+  <div><div class="kick" style="margin-bottom:8px">Public listing · what travelers see</div><div class="rc" style="cursor:default">${art(d.cat||'boutique')}<div class="rt"><b>${esc(d.name||'Your business name')}</b><span class="meta">${esc(C(d.cat||'boutique').name)} · ${esc(d.town||RG(d.region||'south').name)}</span><span class="ln">${esc(d.line||'One line about what makes a visit special.')}</span>${(d.am||[]).length?`<span class="ams">${d.am.slice(0,4).map(a=>`<i>${esc(a)}</i>`).join('')}</span>`:''}${d.offer?`<span class="badge paid">${esc(d.offer)}</span>`:''}<span class="rf"><span class="badge open">${esc(d.status||'Open and welcoming visitors')}</span><span class="note">${esc(d.web||'yourbusiness.com')}</span></span></div></div>
+   <div class="kick" style="margin:18px 0 8px">Private member record · Our Jamaica team only</div>
+   <div class="panel" style="margin:0;background:#f4f1e8"><table><tbody>${[['Authorised contact',[d.cn,d.cr].filter(Boolean).join(', ')],['Contact email',d.ce],['Contact phone',d.cp],['Owner or operator',d.own],['Locally owned',d.loc],['Interested in',(d.ints||[]).join(', ')],['Services',d.svc]].map(([k,v])=>`<tr><th style="width:42%">${k}</th><td>${esc(v||'—')}</td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:8px">Not published. Used to verify the business and follow up on requests.</p></div></div></div>`};
+
+// ---------- extra css ----------
+document.head.insertAdjacentHTML('beforeend',`<style>
+.catnav{border-top:1px solid var(--line);background:var(--paper)}
+.catnav .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.catnav button{flex:none;background:none;border:0;min-height:42px;padding:0 12px;font-size:14px;font-weight:600;color:var(--g2);white-space:nowrap}
+.catnav button:hover{color:var(--g);text-decoration:underline;text-underline-offset:4px}
+.shome{position:relative;min-height:min(92vh,780px);display:grid;align-items:center;color:var(--cream);background:var(--g)}
+.shome>.ph{position:absolute;inset:0}
+.shome>.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,30,22,.35),rgba(8,30,22,.55) 50%,rgba(8,30,22,.92))}
+.shome .in{position:relative;z-index:1;padding-top:56px;padding-bottom:40px;width:100%}
+.shome h1{font-size:clamp(46px,7vw,90px);line-height:1}
+.shome .sub{font-family:var(--serif);font-size:clamp(18px,2vw,24px);color:#eef3e6;margin:12px 0 22px;max-width:32em}
+.sbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:rgba(248,244,233,.97);color:var(--ink);padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);max-width:1080px}
+.sbox label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--g2)}
+.sbox .w2{grid-column:span 2}.sbox .w4{grid-column:1/-1}
+.sbox .go{grid-column:span 2;align-self:end;min-height:50px;font-size:17px}
+.ints{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ints span{font-size:12px;font-weight:700;color:var(--g2);margin-right:4px}
+.ichip{min-height:34px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--g2)}
+.ichip[aria-pressed=true]{background:var(--g);color:var(--cream);border-color:var(--g)}
+@media(max-width:760px){.sbox{grid-template-columns:1fr 1fr;padding:12px}.sbox .w2,.sbox .go{grid-column:1/-1}}
+.try{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;font-size:14px;color:#dfe6da}
+.try button{background:rgba(248,244,233,.14);border:1px solid rgba(248,244,233,.4);color:var(--cream);border-radius:20px;min-height:38px;padding:0 14px;font-size:14px;font-weight:600}
+.catgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding-top:28px}
+.catgrid button{background:var(--paper);border:1px solid var(--line);padding:0;text-align:left;display:flex;flex-direction:column}
+.catgrid .ci{display:block;aspect-ratio:16/9;overflow:hidden}
+.catgrid b{padding:10px 12px;font-family:var(--serif);font-weight:400;font-size:18px;color:var(--g);line-height:1.15}
+.catgrid button:hover{border-color:var(--g2)}
+@media(max-width:900px){.catgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.catgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.catgrid b{font-size:16px}}
+.magtop{background:var(--g2);color:var(--cream);padding:48px 0}
+.magform{display:grid;grid-template-columns:1fr auto;gap:8px;max-width:560px}.magform .ck{grid-column:1/-1;color:#dfe6da;margin:4px 0 0}.magform input[type=email]{background:var(--cream)}
+@media(max-width:560px){.magform{grid-template-columns:1fr}}
+.magtop .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(24px,5vw,64px);align-items:center}
+.magtop h2{font-size:clamp(30px,3.8vw,46px)}
+@media(max-width:760px){.magtop .wrap{grid-template-columns:1fr}}
+.concierge{background:var(--g);color:var(--cream);padding:clamp(24px,4vw,48px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center}
+.concierge h2{font-size:clamp(32px,4vw,48px)}
+@media(max-width:860px){.concierge{grid-template-columns:1fr}}
+.tripbar{background:var(--g);color:var(--cream);padding:18px 0}
+.tripbar .wrap{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}
+.tripbar b{font-family:var(--serif);font-weight:400;font-size:clamp(20px,2.4vw,28px)}
+.sres{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;padding-top:24px}
+.fpanel{background:var(--paper);border:1px solid var(--line);padding:14px 16px;align-self:start;position:sticky;top:120px;max-height:calc(100vh - 140px);overflow:auto}
+.fpanel summary{font-weight:700;color:var(--g);cursor:pointer;min-height:32px}
+.fpanel h4{margin:16px 0 8px;font-size:13px;color:var(--g2)}
+.fpanel .chip{min-height:34px;font-size:13px;padding:0 10px}
+@media(max-width:960px){.sres{grid-template-columns:1fr}.fpanel{position:static;max-height:none}}
+.rtools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.rtools select{width:auto;min-height:40px}
+.vt{display:flex;border:1px solid var(--g)}.vt button{min-height:40px;padding:0 16px;border:0;background:var(--paper);font-weight:700;color:var(--g)}.vt button[aria-pressed=true]{background:var(--g);color:var(--cream)}
+.mapwrap{background:#cfe3e3;border:1px solid var(--line);margin-bottom:18px}
+.jmap{display:block;width:100%;height:auto}
+.jmap .pin{cursor:pointer}.jmap .pin circle{transition:r .15s}
+.jmap .pin.on circle,.jmap .pin:hover circle{r:17}
+.rgrp{margin-bottom:28px}.rgrp h2{font-size:28px;color:var(--g);margin-bottom:12px}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.rc{position:relative;background:var(--paper);border:1px solid var(--line);display:flex;flex-direction:column;cursor:pointer;transition:transform .2s,border-color .2s}
+.rc:hover,.rc.hl{transform:translateY(-3px);border-color:var(--g2)}
+.rc.spon{background:#fbf6e8;border-color:#e3cf9d}
+.rimg{position:relative;aspect-ratio:16/10;overflow:hidden}.rimg>*{height:100%}
+.rc .art{aspect-ratio:16/10}
+.pin-n{position:absolute;left:10px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;height:28px!important}
+.rt{padding:12px 14px 14px;display:flex;flex-direction:column;gap:5px;flex:1}
+.rt b{font-family:var(--serif);font-weight:400;font-size:21px;color:var(--g);line-height:1.15}
+.rt .meta{font-size:14px;color:var(--mute)}.rt .ln{font-size:15px}
+.ams{display:flex;flex-wrap:wrap;gap:4px}.ams i{font-style:normal;font-size:12px;background:var(--sage);color:var(--g2);padding:2px 7px}
+.rf{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;align-items:end;gap:8px;flex-wrap:wrap}
+.pr{font-size:13px;color:var(--mute);display:flex;flex-direction:column;line-height:1.25}.pr b{font-size:18px;color:var(--ink)}.pr i{font-size:11px;font-style:normal}
+.addt{min-height:36px;padding:0 12px;border:1px solid var(--g);background:var(--paper);color:var(--g);font-weight:700;font-size:14px}
+.addt[aria-pressed=true]{background:var(--g);color:var(--cream)}
+.adcell{display:grid;place-items:center}
+.est{font-size:13px;background:var(--sage);padding:6px 8px;color:var(--g2)}.est b{color:var(--ink)}.est em{font-style:normal;font-weight:700}.est .fit{color:#1d5a2b}.est .over{color:#8a3b1c}
+.used{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--gold);padding:12px 16px;margin-bottom:14px;font-size:15px}.used ul{margin:6px 0;padding-left:18px}
+.cbanner{background:var(--g);color:var(--cream);padding:18px 22px;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:18px}.cbanner b{font-family:var(--serif);font-weight:400;font-size:26px;display:block}
+.estp table td,.estp table th{padding:7px 6px}
+.mytabs{display:flex;gap:2px;overflow-x:auto;margin-top:22px;scrollbar-width:none}
+.mytabs button{flex:none;min-height:44px;padding:0 16px;border:0;background:rgba(248,244,233,.1);color:#cfd8cc;font-weight:700}
+.mytabs button[aria-selected=true]{background:var(--cream);color:var(--g)}
+.myhead{padding-bottom:0}
+.planhead{display:flex;justify-content:space-between;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+.tname{font-family:var(--serif);font-size:clamp(26px,3vw,36px)!important;border:0!important;border-bottom:2px solid var(--line)!important;background:transparent!important;max-width:520px;color:var(--g);padding:4px 0!important}
+.pmeta{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pmeta label{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--g2)}.pmeta input{width:auto}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);background:#fff}.stepper button{width:40px;height:40px;border:0;background:none;font-size:20px;color:var(--g)}.stepper b{padding:0 8px;font-size:15px}
+.privnote{background:#f4f1e8;border:1px solid var(--line);padding:10px 12px;font-size:14px;margin-bottom:6px}
+.flag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);background:var(--g);color:var(--cream);border:0;padding:0;text-align:left;margin-bottom:14px;width:100%}.flag .ph{min-height:170px}.flag span{padding:18px 20px;display:flex;flex-direction:column;gap:6px;justify-content:center}.flag b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.1}.flag i{font-style:normal;color:#cfd8cc;font-size:14px}@media(max-width:640px){.flag{grid-template-columns:1fr}}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.tpls button{background:var(--paper);border:1px solid var(--line);padding:0;text-align:left;display:flex;flex-direction:column}
+.tpls .ph{aspect-ratio:16/9}.tpls span{padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.tpls b{font-family:var(--serif);font-weight:400;font-size:18px;color:var(--g);line-height:1.15}.tpls i{font-style:normal;font-size:13px;color:var(--mute)}
+.checks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.chk{display:flex;gap:6px;align-items:center;background:var(--cream);border:1px solid var(--line);padding:8px 10px;font-size:14px;flex-wrap:wrap}
+.chk span{color:var(--mute);font-weight:700}.chk.ok{background:#e4efdc;border-color:#c5dbb8}.chk.ok span{color:#1d5a2b}
+.chk .lnk{min-height:0;padding:0;margin-left:auto;font-size:13px}
+@media(max-width:900px){.checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.staycard{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}
+.staycard .sn{display:block;font-family:var(--serif);font-weight:400;font-size:26px;color:var(--g)}
+.pdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.pday{background:var(--paper);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:10px}
+.pday h3{font-size:20px;color:var(--g)}
+.pday ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pday li{background:var(--sage);padding:8px 10px;display:grid;gap:6px}
+.pday li b{display:block;font-weight:600;font-size:15px}
+.pctl{display:flex;gap:4px;align-items:center}.pctl button{width:32px;height:32px;border:1px solid var(--line);background:#fff;color:var(--g)}.pctl button:disabled{opacity:.35}
+.pctl select{min-height:32px;padding:2px 6px;font-size:13px;width:auto}
+.padd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto}.padd select{min-height:36px;font-size:14px;width:auto;max-width:100%}
+.pact{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.ph3{font-size:17px;color:var(--g);margin:16px 0 8px;font-family:var(--serif);font-weight:400}
+.consentbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:65;max-width:760px;margin:0 auto;background:var(--paper);border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.25);padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+.consentbar p{font-size:14px}
+@media(max-width:900px){.consentbar{bottom:72px;grid-template-columns:1fr}}
+.phase{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.phase>div{padding:22px}
+.phase ul{margin:8px 0 0;padding-left:18px}.phase li{margin:5px 0}
+@media(max-width:760px){.phase{grid-template-columns:1fr}}
+.featin{display:inline-flex;gap:8px;align-items:center;background:var(--g);color:var(--cream);padding:6px 12px;font-size:13px;font-weight:700;border:0}
+.featin i{font-style:normal;font-family:var(--serif);font-size:15px;font-weight:400;color:var(--gold)}
+</style>`);
+
 // board
 const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const reg=[1600,2900,4400,6000,7700,9500,11400,13500,15800,18400,21500,24850];
 const line=(arr,w=600,h=200)=>{const mx=Math.max(...arr);const pts=arr.map((v,i)=>[i*(w/(arr.length-1)),h-8-(v/mx)*(h-24)]);return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:180px;display:block"><path d="M${pts.map(p=>p.join(' ')).join(' L')} L${w} ${h} L0 ${h}Z" fill="#c9a24a" opacity=".22"/><path d="M${pts.map(p=>p.join(' ')).join(' L')}" fill="none" stroke="#c9a24a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>`};
 const bars=(rows,unit='%')=>{const mx=Math.max(...rows.map(r=>r[1]));return rows.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*100}%"></i><span>${typeof v==='number'&&unit!=='%'?v.toLocaleString('en-US'):v+unit}</span></div>`).join('')};
-const JOURNEY=[
- ['Connected TV','Before the trip','A 15-second film runs on streaming TV in a source market, ending on the Our Jamaica guide.',()=>`<div class="tv"><div class="ph"><img src="img/river.jpg" alt=""></div><div class="pl"><i>▶</i></div><span class="cap2">Find your Jamaica.</span></div><p class="note" style="margin-top:6px">Video concept, not a live placement</p>`],
- ['Mobile ad','Days later','The same traveler sees a mobile ad for the South Coast weekend.',()=>`<div class="mphone"><div class="scr"><div style="padding:10px;font-size:11px;color:var(--mute)">News article text…</div><div style="margin:8px;background:var(--g);color:var(--cream)"><div class="ph" style="height:110px"><img src="img/coast-wide.jpg" alt=""></div><div style="padding:10px;font-family:var(--serif);font-size:16px">A weekend on the South Coast<div style="font-family:var(--sans);font-size:11px;color:var(--gold);margin-top:4px">Plan it with Our Jamaica · Ad</div></div></div><div style="padding:10px;font-size:11px;color:var(--mute)">More article text…</div></div></div>`],
- ['Sponsored editorial','Reading','They read a labelled sponsored story on the platform.',()=>`<div class="box"><span class="badge">Sponsored · example</span><h3 style="margin-top:8px">Getting married in Jamaica</h3><p class="note">Presented by a partner. Placeholder.</p><div class="ph" style="height:140px;margin-top:8px"><img src="img/sunset.jpg" alt=""></div></div>`],
- ['Landing page','Planning','The guide opens with members filtered to what they came for.',()=>`<div class="box"><div class="kick">South Coast · 3 places</div>${['coral-finch','pepperleaf','blue-canoe'].map(id=>`<div class="lead">${esc(L(id).name)}</div>`).join('')}</div>`],
- ['Save','Planning','They save Coral Finch to My Jamaica and create a free profile, with marketing opt-in.',()=>`<div class="box"><div style="display:flex;gap:10px;align-items:center"><span class="save" style="position:static" aria-hidden="true" data-x="1">${heart}</span><b style="font-family:var(--serif);font-weight:400;font-size:22px;color:var(--g)">Saved to My Jamaica</b></div><p class="note" style="margin-top:8px">✓ Travel inspiration: yes · Partner offers: no</p></div>`],
- ['Direct referral','Booking',"They click through to the member's own site. Tagged as a referral, not a booking.",()=>`<div class="box"><div class="urlbar" style="margin:-20px -20px 14px"><i></i><i></i><i></i><span>coralfinch.example · member's own site (simulated)</span></div><div class="rec" style="margin:0"><span class="n">+1</span><span>Referral recorded for Coral Finch</span></div></div>`],
- ['Follow-up offer','After the stay','Months later, an opted-in traveler gets a return-stay offer. Only because they said yes.',()=>`<div class="mphone"><div class="scr"><div style="background:var(--g);color:var(--cream);padding:12px;font-family:var(--serif);font-size:18px">Our Jamaica</div><div style="padding:12px"><b style="font-family:var(--serif);font-weight:400;font-size:18px;color:var(--g)">Come back to Treasure Beach</b><p style="font-size:12px;margin-top:6px">Coral Finch has a third-night offer for returning guests this spring.</p><div style="background:var(--g);color:var(--cream);padding:8px;text-align:center;margin-top:10px;font-size:12px">See the offer</div><p style="font-size:10px;color:var(--mute);margin-top:10px">You're getting this because you opted in. Unsubscribe any time.</p></div></div></div>`]
-];
-const segSize=()=>{const base={'Weddings & honeymoons':2140,'Food & drink':5320,'Beaches':7810,'Music & culture':3460,'Adventure':2980,'Wellness':2210,'Family':4120,'Luxury':3050}[S.seg.int]||2000;const m={'United States':.52,'Canada':.18,'United Kingdom':.14,'All markets':1}[S.seg.mkt];const w={'Next 3 months':.35,'Next 6 months':.6,'Any time':1}[S.seg.win];return Math.round(base*m*w/10)*10};
-V.board=()=>`<div class="phead" style="background:#071d16"><div class="wrap"><div class="kick" style="color:var(--gold)">Presentation team · not part of the public site</div><h1>Our Jamaica, behind the scenes</h1><p>An illustrative dashboard for JHTA leadership. <b style="color:var(--gold)">All figures are fictional demonstration data</b>, not actual or projected performance.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn gold sm" data-invtoggle>${S.inv?'Hide':'Show'} ad inventory across the site</button><button class="btn line sm" data-go="advertise">Advertise and partner page</button></div></div></div>
- <nav class="subnav"><div class="wrap">${[['b-dash','Dashboard'],['b-aud','Audience'],['b-journey','Campaign journey'],['b-camp','Advertiser campaign'],['b-act','Audience activation'],['b-grow','How it grows'],['b-part','The partnership']].map(([h,t])=>`<a href="#board" data-jump="${h}">${t}</a>`).join('')}</div></nav>
- <div class="wrap">
- <section class="sec" id="b-dash"><div class="sh"><div><h2>Audience intelligence</h2><p>A sample month, twelve months after launch. Fictional demonstration figures, not actual performance or forecasts.</p></div><span class="badge dark">Demonstration data</span></div>
-  <div class="kpis"><div class="kpi big"><span>Registered community members</span><b>24,850</b><div>${line(reg)}</div><em>+3,350 this month · audience growth</em></div>
-   <div class="kpi"><b>18,420</b><span>Permissioned email subscribers</span><em>74% of members opted in</em></div><div class="kpi"><b>8,460</b><span>Referrals to member businesses</span></div>
-   <div class="kpi"><b>1,275</b><span>Qualified enquiries to members</span></div><div class="kpi"><b>96.5k</b><span>Website visits this month</span></div></div>
-  <div class="live"><div style="grid-column:1/-1"><span class="badge">This demo session, live</span></div><div><b>${S.user?1:0}</b><span>Registrations</span></div><div><b>${S.saved.length}</b><span>Saves</span></div><div><b>${S.leads.reduce((a,x)=>a+x.to.length,0)}</b><span>Leads routed to members</span></div><div><b>${S.clicks.length}</b><span>Referrals to members</span></div><div><b>${S.unlocked.length}</b><span>Offers unlocked</span></div></div>
-  <div class="dgrid">
-   <div class="box"><h3>Popular regions</h3>${bars([['South Coast',24],['Montego Bay',21],['Negril & West',18],['Ocho Rios',15],['Kingston',12],['Portland',10]])}</div>
-   <div class="box"><h3>Popular categories</h3>${bars([['Boutique stays',27],['Restaurants',22],['Tours',19],['Resorts',14],['Weddings',10],['Culture',8]])}</div>
-   <div class="box"><h3>Sponsored content engagement</h3><table><thead><tr><th>Placement</th><th class="n">Views</th><th class="n">Clicks to members</th></tr></thead><tbody><tr><td>Weddings guide</td><td class="n">14,200</td><td class="n">930</td></tr><tr><td>Negril itinerary</td><td class="n">9,800</td><td class="n">610</td></tr><tr><td>Rum &amp; Kitchen series</td><td class="n">7,400</td><td class="n">380</td></tr></tbody></table></div>
-   <div class="box"><h3>Campaign performance</h3><table><thead><tr><th>Campaign</th><th class="n">Guide visits</th><th class="n">Sign-ups</th></tr></thead><tbody><tr><td>South Coast, video and mobile</td><td class="n">21,300</td><td class="n">1,140</td></tr><tr><td>Weddings, social</td><td class="n">8,900</td><td class="n">620</td></tr><tr><td>Day visitors, on-island mobile</td><td class="n">6,200</td><td class="n">180</td></tr></tbody></table></div>
-   <div class="box"><h3>Member participation</h3>${bars([['Listings live',214],['Updated in 30 days',138],['With offers',61],['With paid promotion',23]],'')}</div>
-   <div class="box"><h3>Offer engagement</h3>${bars([['Offers viewed',12400],['Offers unlocked',3150],['Redeemed (where tracked)',640]],'')}<p class="note">Redemptions count only where members track them.</p></div>
-  </div></section>
- <section class="sec" id="b-aud"><div class="sh"><div><h2>The audience we're building, with permission</h2><p>Every person here chose to join. Fictional data.</p></div></div>
-  <div class="box"><h3>Subscriber growth, monthly</h3>${line(reg.map((v,i)=>i?v-reg[i-1]:v))}<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute)">${months.map(m=>`<span>${m}</span>`).join('')}</div></div>
-  <div class="dgrid">
-   <div class="box"><h3>Where members live</h3>${bars([['United States',52],['Canada',18],['United Kingdom',14],['Jamaica',8],['Caribbean',4],['Elsewhere',4]])}</div>
-   <div class="box"><h3>Travel interests</h3>${bars([['Beaches',62],['Food & drink',48],['Music & culture',31],['Luxury',27],['Family',24],['Weddings',14]])}<p class="note">Members choose several, so these overlap.</p></div>
-   <div class="box"><h3>Engagement</h3>${bars([['Returning visitors',31],['Profiles with travel dates',38],['Opted in to email',64],['Opted in to partner offers',27]])}</div>
-   <div class="box"><h3>Email campaign performance</h3><table><thead><tr><th>Email</th><th class="n">Opens</th><th class="n">Clicks</th><th class="n">Referrals</th></tr></thead><tbody><tr><td>South Coast weekend</td><td class="n">44%</td><td class="n">7.1%</td><td class="n">410</td></tr><tr><td>Wedding season</td><td class="n">49%</td><td class="n">8.3%</td><td class="n">220</td></tr><tr><td>Member offers, May</td><td class="n">38%</td><td class="n">5.6%</td><td class="n">350</td></tr></tbody></table></div>
-   <div class="box"><h3>Qualified leads by type</h3>${bars([['Hotel stays',560],['Weddings',248],['Tours',214],['Group travel',128],['Corporate retreats',76],['Events',49]],'')}</div>
-   <div class="box"><h3>Direct member referrals</h3>${bars([['Check availability',5120],['Visit website',2240],['Reserve a table',1100]],'')}</div>
-  </div></section>
- <section class="sec" id="b-journey"><div class="sh"><div><h2>One traveler, start to finish</h2><p>From a screen at home to a member's front door, and back again. Tap through.</p></div></div>
-  <div class="steps">${JOURNEY.map((j,i)=>`<button data-step="${i}" aria-pressed="${S.step===i}">${i+1}. ${j[0]}</button>`).join('')}</div>
-  <div class="stage"><div><div class="kick">${JOURNEY[S.step][1]}</div><h3>${JOURNEY[S.step][0]}</h3><p style="font-size:18px">${JOURNEY[S.step][2]}</p><div style="display:flex;gap:8px;margin-top:16px"><button class="btn sm ghost" data-step="${Math.max(0,S.step-1)}" ${S.step===0?'disabled':''}>← Back</button><button class="btn sm" data-step="${Math.min(JOURNEY.length-1,S.step+1)}" ${S.step===JOURNEY.length-1?'disabled':''}>Next →</button></div></div><div>${JOURNEY[S.step][3]()}</div></div>
-  <p class="note" style="margin-top:8px">Illustrative creative and placements. Not live media.</p></section>
- <section class="sec" id="b-camp"><div class="sh"><div><h2>Example advertiser campaign</h2><p>Lantern Cove Lodge, a fictional Negril member, buys one package and appears everywhere a traveler plans.</p></div><span class="badge dark">Fictional</span></div>
-  <div class="camp">
-   <div><span class="badge free">1 · Print</span><div class="ph"><img src="img/veranda4.jpg" alt=""></div><b>Full page in the annual edition</b><span class="note">With a QR code to its listing</span><button class="lnk" data-go="magazine" data-page3 style="text-align:left">See the page →</button></div>
-   <div><span class="badge free">2 · Website ads</span><div class="ph"><img src="img/coast-tall.jpg" alt=""></div><b>Display ads on beach and wedding pages</b><span class="note">300×250 and 970×250</span><button class="lnk" data-go="advertise" style="text-align:left">See the ads →</button></div>
-   <div><span class="badge free">3 · Itinerary</span><div class="ph"><img src="img/sunset.jpg" alt=""></div><b>Day one of the Negril long weekend</b><span class="note">Sponsored itinerary</span><button class="lnk" data-go="itin-negril-long" style="text-align:left">See the itinerary →</button></div>
-   <div><span class="badge free">4 · Referrals</span><div class="ph"><img src="img/veranda2.jpg" alt=""></div><b>Featured listing sends travelers to its site</b><span class="note">No commission</span><button class="lnk" data-go="member-lantern-cove" style="text-align:left">See the listing →</button></div>
-   <div><span class="badge free">5 · Audience</span><div class="ph"><img src="img/river.jpg" alt=""></div><b>Video and mobile to opted-in beach and honeymoon travelers</b><span class="note">Cross-screen, reported back</span><button class="lnk" data-jump="b-act" style="text-align:left">See the audience →</button></div>
-  </div>
-  <div class="box" style="margin-top:16px"><h3>What Lantern Cove's report would show</h3><table><thead><tr><th>Channel</th><th class="n">Reach or views</th><th class="n">Referrals to its site</th><th class="n">Enquiries</th></tr></thead><tbody>
-   <tr><td>Annual edition, full page</td><td class="n">~6,000 copies proposed</td><td class="n">210 via QR</td><td class="n">14</td></tr>
-   <tr><td>Website display</td><td class="n">240,000 impressions</td><td class="n">380</td><td class="n">22</td></tr>
-   <tr><td>Negril itinerary</td><td class="n">9,800 views</td><td class="n">290</td><td class="n">31</td></tr>
-   <tr><td>Audience campaign, video and mobile</td><td class="n">58,000 completed views</td><td class="n">300</td><td class="n">29</td></tr>
-   <tr><td><b>Total</b></td><td class="n"></td><td class="n"><b>1,180</b></td><td class="n"><b>96</b></td></tr></tbody></table>
-   <p class="note" style="margin-top:8px">Fictional demonstration data. Referrals are clicks to the member's own site, not bookings. Print figure from the proposal's ~6,000-copy plan, subject to funding.</p></div></section>
- <section class="sec" id="b-act"><div class="sh"><div><h2>Putting the audience to work</h2><p>Choose a group of opted-in members to see what it could be used for. Fictional sizes.</p></div></div>
-  <div class="editor"><div class="panel" style="margin:0"><div class="f"><label for="sgInt">Interested in</label><select id="sgInt" data-seg="int">${D.interests.map(i=>`<option${S.seg.int===i?' selected':''}>${esc(i)}</option>`).join('')}</select></div><div class="f"><label for="sgMkt">Living in</label><select id="sgMkt" data-seg="mkt">${['United States','Canada','United Kingdom','All markets'].map(i=>`<option${S.seg.mkt===i?' selected':''}>${i}</option>`).join('')}</select></div><div class="f"><label for="sgWin">Travelling</label><select id="sgWin" data-seg="win">${['Next 3 months','Next 6 months','Any time'].map(i=>`<option${S.seg.win===i?' selected':''}>${i}</option>`).join('')}</select></div>
-   <div style="background:var(--g);color:var(--cream);padding:18px;margin-top:10px"><span style="font-size:13px;color:var(--gold);font-weight:700">Opted-in members in this group</span><b style="display:block;font-family:var(--serif);font-weight:400;font-size:52px;line-height:1">${segSize().toLocaleString('en-US')}</b><span style="font-size:13px;color:#cfd8cc">Fictional demonstration figure</span></div></div>
-  <div class="uses">${[['Email marketing','Stories and offers to people who opted in.'],['Segmentation','Wedding planners see venues; food lovers see kitchens.'],['Eligible retargeting','Reminding recent visitors, where consent and platform rules allow.'],['Lookalike audiences','Finding new travelers who resemble the group, without sharing anyone\'s details.'],['Cross-screen advertising','The same story on TV, mobile and social.'],['Repeat visits','Bringing past visitors back for the next trip.'],['Sponsor-funded campaigns','A sponsor pays for an offer we send. The sponsor never receives the list.']].map(([t,d])=>`<div class="use"><i>✓</i><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div></div>
-  <div class="give" style="background:var(--sage);border-color:var(--sage)"><span class="badge dark">The rules</span><p style="font-size:15px">Marketing consent is separate from enquiry permission. Personal details are never passed to advertisers or between members. Production data ownership, access, retention and activation rights are agreed separately with JHTA.</p><span></span></div></section>
- <section class="sec" id="b-grow"><div class="sh"><div><h2>Why it gets more valuable each year</h2><p>Each part feeds the next. No figures, just the mechanism.</p></div></div>
-  <div class="wheel">${[['More members','List for free and add offers'],['More content','Stories, guides and itineraries'],['More travelers','Find Jamaica through the platform'],['More sign-ups','A growing, permissioned audience'],['More sponsor value','Brands pay to reach that audience'],['More member exposure','Sponsorship funds promotion for members']].map(([t,d],i)=>`<div><span class="note">${i+1} →</span><b>${t}</b><span class="note" style="font-size:14px">${d}</span></div>`).join('')}</div></section>
- <section class="sec" id="b-part"><div class="sh"><div><h2>How Our Jamaica would run</h2></div></div>
-  <div class="tiers" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="tier" style="background:var(--g);color:var(--cream)"><h3 style="color:var(--cream)">Paradis Media Group and Waverly One</h3><ul><li>Build and operate the website and marketplace</li><li>Produce the magazine and content</li><li>Manage dedicated social channels</li><li>Handle commercial sales and sponsorship</li><li>Report results to members and to JHTA</li></ul></div>
-  <div class="tier" style="background:var(--sage)"><h3>JHTA</h3><ul><li>Owns the website and marketplace</li><li>Opens doors to sponsors and advertisers</li><li>Encourages members to take part</li><li>No staff to provide, no sales quota</li></ul></div></div>
-  <div class="give" style="background:var(--sage);border-color:var(--sage)"><span class="badge dark">Complimentary packages</span><p style="font-size:15px">JHTA-nominated member packages can be filled with available website inventory, so they reach more travelers while extra delivery costs stay manageable. They're released once agreed sponsorship revenue is collected and delivery is funded.</p><span></span></div>
-  <div class="tt" style="grid-template-columns:1fr;margin-top:20px"><div class="t"><h2 style="font-size:clamp(30px,3.6vw,44px)">The decision we're asking for</h2><p style="font-size:19px;color:#d9e1d6;max-width:40em">Select Paradis Media Group and Waverly One to negotiate terms for the relaunch. This is not approval to launch, and it authorises no production or media spend.</p></div></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-go="home">Back to the site</button><button class="btn ghost" data-reset>Reset the demo</button></div></section>
- </div>`;
 
 // ---------- modals ----------
 let pending=null;
 const openModal=(html,cls='')=>{$('#modal').className='modal '+cls;$('#modal').innerHTML='<button class="x" data-close aria-label="Close">×</button>'+html;$('#ov').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>($('#modal input:not([type=checkbox])')||$('#modal .btn'))?.focus(),30)};
 const closeModal=()=>{$('#ov').hidden=true;document.body.style.overflow=''};
-const REASON={join:['Create My Jamaica','Keep your saves and plans, get offers matched to your trip and pick up on any device.'],save:['Keep what you save','You can save without an account. Create My Jamaica to keep your saves and build them into a trip.'],offer:['Unlock this offer','Members share offers with Our Jamaica readers. Tell us where to send it.'],guide:['Get the South Coast guide','A printable guide to the weekend, with every member in it. We\'ll email it to you.'],giveaway:['Enter the giveaway','How a sponsor-funded giveaway would work. Demo only: no prize, no entry stored.'],event:['Register interest','Be first to hear if Table & Territory goes ahead.'],trip:['Save your trip','Keep this trip and come back to it on any device.']};
+const REASON={edition:['Get the digital edition','The commemorative edition, free. We\'ll email it to you, and each new edition when it comes out.'],emailtrip:['Email me this itinerary','We\'ll send your day-by-day plan so you have it on your phone.'],join:['Create My Jamaica','Keep your saves and plans, get offers matched to your trip and pick up on any device.'],save:['Keep what you save','You can save without an account. Create My Jamaica to keep your saves and build them into a trip.'],offer:['Unlock this offer','Members share offers with Our Jamaica readers. Tell us where to send it.'],guide:['Get the South Coast guide','A printable guide to the weekend, with every member in it. We\'ll email it to you.'],giveaway:['Enter the giveaway','How a sponsor-funded giveaway would work. Demo only: no prize, no entry stored.'],event:['Register interest','Be first to hear if Table & Territory goes ahead.'],trip:['Save your trip','Keep this trip and come back to it on any device.']};
 const regModal=(why)=>{const [t,d]=REASON[why]||REASON.join;openModal(`<div class="kick">My Jamaica · free</div><h2>${t}</h2><p class="note" style="font-size:15px">${d}</p>
  <form id="regForm"><div class="f"><label for="rEmail">Email</label><input type="email" id="rEmail" required placeholder="you@example.com" value="${esc(S.user?.email||'')}"></div><div class="f"><label for="rName">First name <span class="note">(optional)</span></label><input type="text" id="rName" value="${esc(S.user?.name||'')}"></div>
  <label class="ck"><input type="checkbox" id="rNews"${S.comms.news?' checked':''}><span>Send me Our Jamaica travel inspiration. Optional; unsubscribe any time.</span></label>
@@ -822,7 +965,7 @@ const leadModal=(type,to)=>{const l=to&&L(to);const pick=!l;const opts=type==='w
  ${S.comms.news?'':'<label class="ck"><input type="checkbox" id="lNews"><span>Also send me Our Jamaica travel inspiration. Optional, separate from this enquiry.</span></label>'}
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" type="submit">Send enquiry</button><button class="btn ghost" type="button" data-demolead>Fill with demo traveler</button></div>
  <p class="note" style="margin-top:10px">Prototype: nothing is sent or stored. Advertisers never receive enquiries.</p></form>`)};
-const outModal=kind=>{const l=L(S.member);const what={availability:'check availability',website:'visit the website'}[kind]||'book';
+const outModal=kind=>{const l=L(S.member);S.m.referrals++;const what={availability:'check availability',website:'visit the website'}[kind]||'book';
  S.clicks.push({id:l.id,src:S.src,kind});
  openModal(`<div class="urlbar"><i></i><i></i><i></i><span>${l.id.replace(/-/g,'')}.example · ${esc(l.name)}'s own website (simulated)</span></div><div class="kick">Simulated outbound click</div><h2>Off to ${esc(l.name)}</h2><p class="note" style="font-size:16px">The traveler leaves Our Jamaica to ${what} directly with ${esc(l.name)}.</p><div class="rec"><span class="n">+1</span><span>Referral to ${esc(l.name)} recorded, tagged <b>our-jamaica · ${({qr:'magazine-qr',social:'social-post',ad:'digital-ad'})[S.src]||'site'}</b>. A click is a referral, not a booking.</span></div><p class="note">In the live site this opens the member's own booking page. Our Jamaica doesn't take the booking and charges no commission.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn" data-go="report">See what ${esc(l.name)} sees</button><button class="btn ghost" data-close>Back to the listing</button></div>`,'out');setMy()};
 
@@ -831,15 +974,19 @@ const outModal=kind=>{const l=L(S.member);const what={availability:'check availa
 const ROUTE={wedding:[['Venue and stay',['tidewater','lantern-cove','garden-vows','cliff-chapel']],['Planner',['island-planners']],['Photographer',['golden-hour']],['Florist',['bougainvillea']],['Catering',['yard-table']],['Transport',['island-drivers']]],
  group:[['Villas and hotels',['seagrape-villa','hilltop-villa','tidewater']],['Experiences',['riverlight','falls-trail','yard-studio']],['Catering',['yard-table']],['Transport',['island-drivers','coast-shuttle']]],
  corporate:[['Hotels and meeting space',['tidewater','harbour-view','seagrape-villa']],['Team experiences',['falls-trail','riddim-house','cockpit']],['Catering',['yard-table']],['Transport',['island-drivers']]]};
-const WF={wedding:[['date','Preferred wedding date or season','text','e.g. May next year'],['guests','Number of guests','number','80'],['region','Preferred region','region'],['budget','Approximate budget (optional)','sel',['Not sure yet','Under US$25,000','US$25,000–50,000','US$50,000–100,000','Over US$100,000']]],
+const WF={concierge:[['date','Dates','text','e.g. 14–19 March'],['guests','Travelers','number','2'],['party',"Who's travelling",'sel',['Couple','Family with children','Friends','Solo','Group or retreat']],['region','Region','region'],['budget','Budget per night','sel',['Not sure yet','Under US$150','US$150–300','US$300–600','US$600 and up']],['want','Most important','sel',['Beaches','Food','Adventure','Culture and music','Relaxation','A celebration']]],
+ tour:[['date','Date','text','e.g. 15 March'],['guests','People','number','2'],['region','Region','region']],
+ transport:[['date','Date and time','text','e.g. 14 March, 2pm'],['from','From','sel',['Montego Bay airport','Kingston airport','A cruise port','A hotel']],['region','To','region'],['guests','Passengers','number','4']],
+ wedding:[['date','Preferred wedding date or season','text','e.g. May next year'],['guests','Number of guests','number','80'],['region','Preferred region','region'],['budget','Approximate budget (optional)','sel',['Not sure yet','Under US$25,000','US$25,000–50,000','US$50,000–100,000','Over US$100,000']]],
  stay:[['date','Dates','text','e.g. 12–16 March'],['guests','Guests','number','2'],['region','Region','region'],['room','Room preference','sel',['No preference','Sea view','Family room','Suite']]],
  group:[['date','Dates','text','e.g. late June'],['guests','Group size','number','14'],['region','Region','region'],['occ','Occasion','sel',['Family reunion',"Friends' trip",'Celebration','Other']]],
  corporate:[['company','Company','text',''],['date','Dates','text','e.g. October'],['guests','Attendees','number','30'],['region','Region','region'],['needs','You need','sel',['Rooms and meeting space','Team activities too','A full programme']]]};
-const WT={wedding:'Plan a Jamaica wedding',stay:'Hotel enquiry',group:'Group travel',corporate:'Corporate retreat'};
+const WT={concierge:'Help me plan my Jamaica',tour:'Excursion enquiry',transport:'Transport request',wedding:'Plan a Jamaica wedding',stay:'Hotel enquiry',group:'Group travel',corporate:'Corporate retreat'};
 let W=null;
-const wgroups=()=>{let g;if(W.type==='stay'){const st=D.listings.filter(l=>['resort','boutique','villa'].includes(l.cat)&&(!W.d.region||l.region===W.d.region));g=[['Hotels and guesthouses',(st.length?st:D.listings.filter(l=>['resort','boutique'].includes(l.cat))).slice(0,5).map(l=>l.id)],['Getting there',['island-drivers']]]}else g=ROUTE[W.type].map(([a,b])=>[a,[...b].sort((x,y)=>(L(y).region===W.d.region)-(L(x).region===W.d.region))]);
+const DYN={concierge:()=>{const r=W.d.region;const inR=c=>D.listings.filter(l=>c.includes(l.cat)&&(!r||l.region===r));return [['Where to stay',inR(STAYS).slice(0,3).map(l=>l.id)],['Getting around',['island-drivers','island-wheels']],['Experiences',inR(['tour','beach','wellness','culture']).slice(0,3).map(l=>l.id)],['Dining',inR(['eat']).slice(0,2).map(l=>l.id)]].filter(g=>g[1].length)},tour:()=>{const r=W.d.region;const t=D.listings.filter(l=>['tour','culture','wellness'].includes(l.cat)&&(!r||l.region===r));return [['Experiences',(t.length?t:D.listings.filter(l=>l.cat==='tour')).slice(0,4).map(l=>l.id)],['Transport',['island-drivers']]]},transport:()=>[['Transfers and drivers',['island-drivers','coast-shuttle']],['Car hire',['island-wheels']]]};
+const wgroups=()=>{let g;if(DYN[W.type])g=DYN[W.type]();else if(W.type==='stay'){const st=D.listings.filter(l=>['resort','boutique','villa'].includes(l.cat)&&(!W.d.region||l.region===W.d.region));g=[['Hotels and guesthouses',(st.length?st:D.listings.filter(l=>['resort','boutique'].includes(l.cat))).slice(0,5).map(l=>l.id)],['Getting there',['island-drivers']]]}else if(ROUTE[W.type])g=ROUTE[W.type].map(([a,b])=>[a,[...b].sort((x,y)=>(L(y).region===W.d.region)-(L(x).region===W.d.region))]);
  if(W.to&&!g.some(x=>x[1].includes(W.to)))g[0][1].unshift(W.to);return g};
-const wizStart=(type,to)=>{W={type,to,step:1,d:{name:S.user?.name||'',email:S.user?.email||'',region:to?L(to).region:''},sel:[]};wiz()};
+const wizStart=(type,to)=>{const q=S.q;W={type,to,step:1,d:{name:S.user?.name||'',email:S.user?.email||'',region:to?L(to).region:(q.region!=='all'?q.region:''),date:q.arr?`${fdate(q.arr)}${q.dep?' – '+fdate(q.dep):''}`:'',guests:q.active?String(q.ad+q.ch):''},sel:[]};wiz()};
 const wfield=([k,lab,t,x])=>{const v=W.d[k]??'';if(t==='region')return `<div class="f"><label for="w_${k}">${lab}</label><select id="w_${k}" data-w="${k}"><option value="">Anywhere</option>${D.regions.map(r=>`<option value="${r.id}"${v===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`;
  if(t==='sel')return `<div class="f"><label for="w_${k}">${lab}</label><select id="w_${k}" data-w="${k}">${x.map(o=>`<option${v===o?' selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
  return `<div class="f"><label for="w_${k}">${lab}</label><input type="${t}" id="w_${k}" data-w="${k}" value="${esc(v||(t==='number'?x:''))}" placeholder="${t==='number'?'':esc(x)}"></div>`};
@@ -861,7 +1008,7 @@ const wiz=()=>{const st=W.step;const bar=`<div class="wsteps">${[1,2,3].map(i=>`
   <div class="route"><div class="trav"><div style="font-size:12px;color:var(--gold);font-weight:700">${esc(WT[W.type])}</div><div style="font-family:var(--serif);font-size:22px;margin:4px 0">${esc(W.d.name||'Traveler')}</div><div style="font-size:13px;color:#cfd8cc">${esc([W.d.date,W.d.guests&&W.d.guests+' people',W.d.region&&RG(W.d.region)?.name].filter(Boolean).join(' · '))}</div><div style="font-size:12px;margin-top:8px;color:var(--lime)">✓ Permission to share with chosen members</div></div><div class="arr">→</div>
   <div class="dest">${W.sel.map((id,i)=>`<div style="animation-delay:${i*.12}s"><span><b>${esc(L(id).name)}</b><br><span class="note">${esc(wcat(id))}</span></span><span class="badge open">Delivered</span></div>`).join('')}</div></div>
   <p style="font-size:15px">${W.sel.length} qualified lead${W.sel.length>1?'s':''} across ${cats.length} member categor${cats.length>1?'ies':'y'}. Each member replies to the traveler directly and sees the lead in their monthly report. Nothing goes to advertisers.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-go="my">See it in My Jamaica</button><button class="btn ghost" data-go="board">See it on the board dashboard</button><button class="btn ghost" data-close>Keep browsing</button></div>`}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-go="my">See it in My Jamaica</button>${V.board?'<button class="btn ghost" data-go="board">See it on the board dashboard</button>':'<button class="btn ghost" data-go="portal">See it in the member portal</button>'}<button class="btn ghost" data-close>Keep browsing</button></div>`}
  openModal(bar+b,'wide')};
 const wcat=id=>{for(const [c,ids] of wgroups())if(ids.includes(id))return c;return C(L(id).cat).name};
 const wread=()=>{$$('[data-w]').forEach(e=>W.d[e.dataset.w]=e.value.trim());const m=$('#w_msg');if(m)W.d.msg=m.value};
@@ -869,12 +1016,17 @@ const wread=()=>{$$('[data-w]').forEach(e=>W.d[e.dataset.w]=e.value.trim());cons
 // ---------- actions ----------
 const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2600)};
 const setMy=()=>{$('#myN').textContent=S.saved.length;snap()};
-const toggleSave=id=>{if(saved(id)){S.saved=S.saved.filter(x=>x!==id);[1,2,3].forEach(d=>S.itin[d]=S.itin[d].filter(x=>x!==id));toast('Removed from My Jamaica')}else{S.saved.push(id);toast(`Saved ${L(id).name} to My Jamaica`);if(!S.user&&S.saved.length===2)setTimeout(()=>regModal('save'),700)}setMy();refreshSaves()};
+const toggleSave=id=>{if(saved(id)){S.saved=S.saved.filter(x=>x!==id);toast('Removed from My Jamaica')}else{S.saved.push(id);S.m.saves++;toast(`Saved ${L(id).name} to My Jamaica`);if(!S.user&&S.saved.length===2)setTimeout(()=>regModal('save'),700)}setMy();refreshSaves()};
 const refreshSaves=()=>{$$('[data-save]').forEach(b=>{const on=saved(b.dataset.save);b.setAttribute('aria-pressed',on);if(b.classList.contains('btn'))b.textContent=on?'Saved to My Jamaica ✓':'Save to My Jamaica'})};
-const saveAll=id=>{let ids=[];if(id.startsWith('port-')){const [,p,i]=id.split('-');ids=D.ports.find(x=>x.id===p).plans[+i][1]}else{const it=D.itins.find(x=>x.id===id);ids=it.days.flatMap(d=>d[1]);it.days.forEach((d,i)=>{if(i<3)d[1].forEach(x=>{if(!S.itin[i+1].includes(x))S.itin[i+1].push(x)})})}
- ids.forEach(x=>{if(!saved(x))S.saved.push(x)});setMy();toast('Saved to My Jamaica, with days filled in');render(false)};
-const doPending=()=>{const p=pending;pending=null;if(p==='guide'){S.guide=true;toast('South Coast guide sent to your email (demo)')}if(p==='giveaway'){S.giveaway=true;toast('You\'re entered (demo only, no prize)')}if(p==='event'){S.leads.push({type:'event',to:['events']});toast('Interest registered (demo)')}if(p&&p.startsWith('offer:')){S.unlocked.push(p.slice(6));toast('Offer unlocked')}if(p==='trip')saveTrip()};
-const saveTrip=()=>{const n=[1,2,3].reduce((a,d)=>a+S.itin[d].length,0)||S.saved.length;S.trips=S.trips.filter(t=>t.name!==S.trip);S.trips.push({name:S.trip,n,month:S.prof.month});toast('Trip saved')};
+const saveAll=id=>{if(id.startsWith('port-')){const [,p,k]=id.split('-');D.ports.find(x=>x.id===p).plans[+k][1].forEach(x=>{if(!saved(x))S.saved.push(x)});setMy();toast('Saved to My Jamaica');render(false);return}const it=D.itins.find(x=>x.id===id);[it.stay,...it.days.flatMap(d=>d[1])].filter(Boolean).forEach(x=>{if(!saved(x))S.saved.push(x)});setMy();toast('Places saved to My Jamaica');render(false)};
+const doPending=()=>{const p=pending;pending=null;if(p==='edition'){S.edition=true;toast('Digital edition sent to your email (demo)')}if(p==='emailtrip')toast('Itinerary sent to your email (demo)');if(p==='guide'){S.guide=true;toast('South Coast guide sent to your email (demo)')}if(p==='giveaway'){S.giveaway=true;toast('You\'re entered (demo only, no prize)')}if(p==='event'){S.leads.push({type:'event',to:['events']});toast('Interest registered (demo)')}if(p&&p.startsWith('offer:')){S.unlocked.push(p.slice(6));toast('Offer unlocked')}if(p==='trip')saveTrip()};
+const saveTrip=()=>{const n=S.plan.d.flat().length+(S.plan.stay?1:0);S.trips=S.trips.filter(t=>t.name!==S.trip);S.trips.push({name:S.trip,n,plan:JSON.parse(JSON.stringify(S.plan)),q:{...S.q}});toast('Trip saved to My Jamaica')};
+const loadTpl=id=>{const it=D.itins.find(x=>x.id===id);if(it.id==='cruise'){go('day');return}const d=it.days.map(([,ids])=>ids.filter(x=>x!==it.stay).map(x=>({id:x})));d.flat().forEach(x=>{if(x.id==='island-wheels')x.kind='car'});const tr=d.flat().filter(x=>L(x.id).cat==='transport'&&x.id!=='island-wheels');if(tr[0])tr[0].kind='pickup';if(tr.length>1)tr.at(-1).kind='return';S.plan={stay:it.stay||null,d};S.trip=it.t;if(it.q)Object.assign(S.q,it.q);S.tab='plan';if(S.consent==='all')S.intent.searches.push('Curated: '+it.t);go('my');toast('Loaded into your trip planner. Change anything.')};
+const addToTrip=(id,quiet)=>{const l=L(id);if(inTrip(id)){if(S.plan.stay===id)S.plan.stay=null;S.plan.d=S.plan.d.map(day=>day.filter(x=>x.id!==id));toast('Removed from your trip');render(false);return}
+ if(STAYS.includes(l.cat)){S.plan.stay=id;toast(`${l.name} is now where you're staying`)}else{let k=S.addDay;if(k==null||k>=S.plan.d.length){k=0;S.plan.d.forEach((day,i)=>{if(day.length<S.plan.d[k].length)k=i})}const kind=l.cat==='transport'?(S.plan.d.flat().some(x=>x.kind==='pickup')?(l.id==='island-wheels'?'car':'return'):(l.id==='island-wheels'?'car':'pickup')):undefined;if(kind==='return')k=S.plan.d.length-1;S.plan.d[k].push(kind?{id,kind}:{id});S.addDay=null;toast(`Added to ${dayLabel(k)} · change it in My Jamaica`)}
+ render(false)};
+const runSearch=()=>{const q=S.q;q.active=true;S.m.searches++;S.f=freshF({regions:q.region!=='all'?[q.region]:[],types:q.type!=='all'?[q.type]:[],budget:q.budget,ints:[...q.ints]});const n=nights();if(n){const want=Math.min(10,n+1);while(S.plan.d.length<want)S.plan.d.push([]);if(S.plan.d.flat().length===0)while(S.plan.d.length>want)S.plan.d.pop()}if(S.consent==='all'){S.intent.searches.push(tripLine()+(q.ints.length?' · '+q.ints.join(', '):''));if(q.region!=='all'&&!S.prof.regions.includes(q.region))S.prof.regions.push(q.region)}if(q.ch>0&&!S.prof.party)S.prof.party='Family with children';go('find')};
+const PRESETS={family:{arr:'2027-03-14',dep:'2027-03-19',ad:2,ch:2,rooms:1,region:'negril',type:'all',budget:'any',tb:'6',ints:['Family','Beaches']},romance:{arr:'2027-02-10',dep:'2027-02-17',ad:2,ch:0,rooms:1,region:'negril',type:'boutique',budget:'any',tb:'6',ints:['Weddings & honeymoons','Beaches']}};
 const PERSONA={wed:{name:'Maya',email:'maya@example.com',int:['Weddings & honeymoons','Luxury','Beaches'],regions:['negril','ochi'],month:'May',market:'Canada',accom:'Big resorts'},food:{name:'Dev',email:'dev@example.com',int:['Food & drink','Music & culture'],regions:['kingston','south'],month:'October',market:'United Kingdom',accom:'Small hotels and guesthouses'},family:{name:'Rosa',email:'rosa@example.com',int:['Family','Beaches','Adventure'],regions:['mobay'],month:'July',market:'United States',accom:'Villas'}};
 
 document.addEventListener('click',e=>{
@@ -892,11 +1044,42 @@ document.addEventListener('click',e=>{
  if(d.demo!==undefined){$('#rEmail').value='alex@example.com';$('#rName').value='Alex';return}
  if(d.done!==undefined){const m=$('#r2m');if(m&&m.value)S.prof.market=m.value;closeModal();doPending();render(false);return}
  if(d.unlock){if(S.user){S.unlocked.push(d.unlock);toast('Offer unlocked');render(false)}else{regModal('offer');pending='offer:'+d.unlock}return}
- if(d.lead){['wedding','stay','group','corporate'].includes(d.lead)?wizStart(d.lead,d.to):leadModal(d.lead,d.to);return}
+ if(d.tbonly!==undefined){S.f.tbOnly=!S.f.tbOnly;render(false);return}
+ if(d.magdemo!==undefined){$('#mEmail').value='alex@example.com';$('#mNews').checked=true;return}
+ if(d.qint){const i=d.qint;S.q.ints=S.q.ints.includes(i)?S.q.ints.filter(x=>x!==i):[...S.q.ints,i];t.setAttribute('aria-pressed',S.q.ints.includes(i));return}
+ if(d.preset){Object.assign(S.q,PRESETS[d.preset]);if(d.preset==='family'){S.prof.party='Family with children'}runSearch();return}
+ if(d.catnav!==undefined){const c=CATNAV[+d.catnav][1];if(c.go){go(c.go);return}S.q.active=false;S.f=freshF(c.types?{types:[...c.types]}:{int:c.int});go('find');return}
+ if(d.fx){const k=d.fx,v=d.v;if(k==='budget')S.f.budget=v;else if(k==='types'&&v==='stays')S.f.types=[...STAYS];else if(k==='types'&&t.classList.contains('lnk'))S.f.types=[v];else S.f[k]=S.f[k].includes(v)?S.f[k].filter(x=>x!==v):[...S.f[k],v];render(false);return}
+ if(d.clear!==undefined){S.f=freshF();render(false);return}
+ if(d.int){S.q.active=false;S.f=freshF({int:d.int});if(!S.prof.int.includes(d.int))S.prof.int.push(d.int);go('find');return}
+ if(d.region){S.q.active=false;S.f=freshF({regions:[d.region]});go('find');return}
+ if(d.cat){S.q.active=false;S.f=freshF({types:[d.cat]});go('find');return}
+ if(d.view){S.view=d.view;render(false);return}
+ if(d.addtrip){e.preventDefault();addToTrip(d.addtrip);return}
+ if(d.buildtrip!==undefined){const n=nights();if(n){S.plan.d=Array.from({length:Math.min(10,n+1)},(_,i)=>S.plan.d[i]||[])}S.trip=(S.q.region!=='all'?RG(S.q.region).name+' trip':'My Jamaica trip');S.tab='plan';go('my');toast('Your trip planner is ready. Add places from your search.');return}
+ if(d.tab){S.tab=d.tab;render(false);return}
+ if(d.tpl){loadTpl(d.tpl);return}
+ if(d.need){const k=d.need;if(['pickup','car','return'].includes(k)){const id=k==='car'?'island-wheels':'island-drivers';const day=k==='return'?S.plan.d.length-1:0;S.plan.d[day].push({id,kind:k});toast(`${KINDN[k]} added with ${L(id).name}`);render(false);return}const rg=S.q.region!=='all'?[S.q.region]:[];S.q.active=false;S.f=freshF({types:k==='stay'?[...STAYS]:k==='nightlife'?['nightlife','culture']:[k],regions:rg});go('find');toast('Tap “+ Add to trip” on anything you like');return}
+ if(d.unstay!==undefined){S.plan.stay=null;render(false);return}
+ if(d.days){const n=S.plan.d.length+(+d.days);if(n<1||n>10)return;if(+d.days>0)S.plan.d.push([]);else{const last=S.plan.d.pop();S.plan.d[S.plan.d.length-1].push(...last)}if(S.q.arr){const x=new Date(S.q.arr+'T12:00');x.setDate(x.getDate()+S.plan.d.length-1);S.q.dep=x.toISOString().slice(0,10)}render(false);return}
+ if(d.mv){const [i,j,dir]=d.mv.split(':').map(Number);const day=S.plan.d[i];const [x]=day.splice(j,1);day.splice(j+dir,0,x);render(false);return}
+ if(d.rm){const [i,j]=d.rm.split(':').map(Number);S.plan.d[i].splice(j,1);render(false);return}
+ if(d.findday){S.addDay=+d.findday;S.q.active=false;S.f=freshF({regions:S.q.region!=='all'?[S.q.region]:[],types:['tour','beach','eat','wellness','culture','nightlife']});go('find');toast(`Tap “+ Add to trip” to add to ${dayLabel(+d.findday)}`);return}
+ if(d.cleartrip!==undefined){S.plan={stay:null,d:[[],[],[],[],[]]};S.trip='My Jamaica trip';render(false);return}
+ if(d.loadtrip){const x=S.trips[+d.loadtrip];S.plan=JSON.parse(JSON.stringify(x.plan));S.trip=x.name;Object.assign(S.q,x.q||{});render(false);toast('Trip opened');return}
+ if(d.consent!==undefined){S.consent=S.consent==='all'?'essential':'all';render(false);toast(S.consent==='all'?'Personalisation on (demo)':'Personalisation off. We won\'t remember your browsing.');return}
+ if(d.cons){S.consent=d.cons;$('#consentbar')?.remove();toast(d.cons==='all'?'Thanks. Personalisation on (demo, nothing is tracked)':'Essential only. Nothing is remembered.');return}
+ if(d.forget!==undefined){S.intent={searches:[],viewed:[],visits:1};render(false);toast('Browsing history cleared');return}
+ if(d.pm){const k=d.pm,v=d.v;S.prof[k]=S.prof[k].includes(v)?S.prof[k].filter(x=>x!==v):[...S.prof[k],v];render(false);return}
+ if(d.onb){const o=S.onb;$$('[data-o]').forEach(x=>o.d[x.dataset.o]=x.value);const a=$('#o_auth');if(a)o.d.auth=a.checked;if(+d.onb>0&&o.step===1&&!o.d.name){toast('Add your business name');return}if(+d.onb>0&&o.step===4&&!o.d.auth){toast('Confirm you\'re authorised to list this business');return}o.step+=+d.onb;render(false);document.getElementById('onboard')?.scrollIntoView();return}
+ if(d.onbdemo!==undefined){S.onb.d={name:'Hibiscus House',cat:'boutique',region:'portland',town:'Port Antonio',web:'hibiscushouse.example',line:'Eight garden rooms above a quiet cove, ten minutes from the river.',svc:'Rooms, breakfast, river trips arranged with local guides.',am:['Breakfast included','Wi-Fi','Parking'],status:'Open and welcoming visitors',offer:'Fourth night free in September',ints:['Featured listing','Newsletter'],cn:'Ana Brown',cr:'Owner',ce:'ana@hibiscushouse.example',cp:'+1 876 555 0100',own:'Brown family',loc:'Yes'};render(false);return}
+ if(d.oam||d.oint){const k=d.oam?'am':'ints',v=d.oam||d.oint;$$('[data-o]').forEach(x=>S.onb.d[x.dataset.o]=x.value);const a=S.onb.d[k]||[];S.onb.d[k]=a.includes(v)?a.filter(x=>x!==v):[...a,v];render(false);return}
+ if(d.onbreset!==undefined){S.onb={step:1,d:{}};render(false);return}
+ if(d.lead){['wedding','stay','group','corporate','concierge','tour','transport'].includes(d.lead)?wizStart(d.lead,d.to):leadModal(d.lead,d.to);return}
  if(d.wdemo!==undefined){const P=W.type==='corporate'?{company:'Northwind Studio',date:'October',guests:'30',region:'mobay'}:W.type==='wedding'?{date:'May next year',guests:'90',region:'negril',budget:'US$50,000–100,000'}:W.type==='group'?{date:'Late June',guests:'14',region:'ochi'}:{date:'12–16 March',guests:'2',region:'south'};Object.assign(W.d,{name:S.user?.name||'Maya',email:S.user?.email||'maya@example.com'},P);wiz();return}
  if(d.wnext!==undefined){if(W.step===1){wread();if(!/.+@.+\..+/.test(W.d.email||'')){toast('Add an email so members can reply');$('#w_email')?.focus();return}W.sel=W.to?[]:[]}if(W.step===2){W.sel=[...$$('[data-wsel]:checked')].map(x=>x.value);if(!W.sel.length){toast('Choose at least one member');return}}W.step++;wiz();return}
  if(d.wback!==undefined){if(W.step===2)W.sel=[...$$('[data-wsel]:checked')].map(x=>x.value);if(W.step===3){const m=$('#w_msg');if(m)W.d.msg=m.value}W.step--;wiz();return}
- if(d.wsend!==undefined){const m=$('#w_msg');if(m)W.d.msg=m.value;if(!$('#wOk').checked){toast('Tick the permission box to send');return}if($('#wNews')?.checked)S.comms.news=true;if(!S.user)S.user={email:W.d.email,name:W.d.name};S.leads.push({type:W.type,to:[...W.sel],data:{...W.d}});W.step=4;setMy();wiz();return}
+ if(d.wsend!==undefined){const m=$('#w_msg');if(m)W.d.msg=m.value;if(!$('#wOk').checked){toast('Tick the permission box to send');return}if($('#wNews')?.checked)S.comms.news=true;if(!S.user)S.user={email:W.d.email,name:W.d.name};S.leads.push({type:W.type,to:[...W.sel],data:{...W.d}});if(W.type==='concierge')S.m.concierge++;W.step=4;setMy();wiz();return}
  if(d.ad){const a=D.ads[d.ad];S.adclicks=(S.adclicks||0)+1;if(a.go){S.src='ad';go(a.go);toast(`Ad click: ${a.adv}, a member. It's a referral the member can see.`)}else toast(`Ad click (simulated). In production this opens ${a.adv}'s site. Nothing is tracked here.`);return}
  if(d.invtoggle!==undefined){S.inv=!S.inv;document.body.classList.toggle('inv',S.inv);render(false);toast(S.inv?'Ad inventory view on: placements are outlined across the site':'Ad inventory view off');return}
  if(d.joindemo!==undefined){$('#jEmail').value='alex@example.com';$('#jNews').checked=true;return}
@@ -910,35 +1093,35 @@ document.addEventListener('click',e=>{
  if(d.port){S.port=d.port;render(false);return}
  if(d.step){S.step=+d.step;render(false);return}
  if(d.savetrip!==undefined){if(!S.user){regModal('trip')}else{saveTrip();render(false)}return}
- if(d.unday){const [dy,id]=d.unday.split(':');S.itin[dy]=S.itin[dy].filter(x=>x!==id);render(false);return}
- if(d.f){S.f[d.f]=d.v;render(false);return}
- if(d.clear!==undefined){S.f={q:'',region:'all',cat:'all',int:'all'};render(false);return}
- if(d.int){S.f={q:'',region:'all',cat:'all',int:d.int};if(!S.prof.int.includes(d.int))S.prof.int.push(d.int);go('find');return}
- if(d.region){S.f={q:'',region:d.region,cat:'all',int:'all'};go('find');return}
- if(d.cat){S.f={q:'',region:'all',cat:d.cat,int:'all'};go('find');return}
  if(d.claim!==undefined){toast('Listing claimed (demo). Our team would be in touch to set it up.');return}
  if(d.reset!==undefined){S=fresh();setMy();go('home');toast('Demo reset');return}
  if(d.back!==undefined){history.length>1?history.back():go('find');return}
  if(d.go){closeModal();go(d.go);return}
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.day!==undefined){const id=t.dataset.day;[1,2,3].forEach(x=>S.itin[x]=S.itin[x].filter(y=>y!==id));if(t.value)S.itin[t.value].push(id);render(false);return}
+ if(t.dataset.sort!==undefined){S.f.sort=t.value;render(false);return}
+ if(t.dataset.mvday){const [i,j]=t.dataset.mvday.split(':').map(Number);const [x]=S.plan.d[i].splice(j,1);S.plan.d[+t.value].push(x);render(false);return}
+ if(t.dataset.addday!==undefined){if(t.value){S.plan.d[+t.dataset.addday].push({id:t.value});render(false)}return}
+ if(t.id==='pArr'||t.id==='pDep'){S.q[t.id==='pArr'?'arr':'dep']=t.value;const n=nights();if(n){const want=Math.min(10,n+1);while(S.plan.d.length<want)S.plan.d.push([]);while(S.plan.d.length>want){const last=S.plan.d.pop();S.plan.d[S.plan.d.length-1].push(...last)}}render(false);return}
+ if(t.dataset.portal!==undefined){S.portalM=t.value;render(false);return}
+ if(t.dataset.o){S.onb.d[t.dataset.o]=t.value;render(false);return}
  if(t.dataset.prof){S.prof[t.dataset.prof]=t.value;if(curView()==='my')render(false);snap();return}
  if(t.dataset.seg){S.seg[t.dataset.seg]=t.value;render(false);return}
- if(t.closest('#editor'))preview();
 });
-document.addEventListener('input',e=>{if(e.target.id==='tripName'){S.trip=e.target.value;snap()}if(e.target.closest('#editor'))preview()});
+document.addEventListener('input',e=>{if(e.target.id==='tripName'){S.trip=e.target.value;snap()}if(e.target.dataset.o){S.onb.d[e.target.dataset.o]=e.target.value}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
- if(f.id==='hsearch'){S.f={q:'',region:$('#hsRegion').value,cat:$('#hsCat').value,int:$('#hsInt').value};go('find');return}
- if(f.id==='qform'){S.f.q=$('#q').value.trim();render(false);return}
+ if(f.id==='tsearch'){const q=S.q;q.region=$('#sRegion').value;q.arr=$('#sArr').value;q.dep=$('#sDep').value;q.ad=+$('#sAd').value;q.ch=+$('#sCh').value;q.type=$('#sType').value;q.budget=$('#sBud').value.replace('all','any');q.rooms=+$('#sRooms').value;q.tb=$('#sTb').value.replace('all','any');if(q.arr&&q.dep&&q.dep<=q.arr){toast('Departure needs to be after arrival');return}runSearch();return}
+ if(f.id==='qform'){S.f.q=$('#q').value.trim();if(S.consent==='all'&&S.f.q)S.intent.searches.push('“'+S.f.q+'”');render(false);return}
  if(f.id==='regForm'){S.user={email:$('#rEmail').value.trim(),name:$('#rName').value.trim()};S.comms.news=$('#rNews').checked;if($('#rSpon')?.checked)S.comms.sponsor=true;setMy();regStep2();return}
  if(f.id==='leadForm'){const to=f.dataset.to?[f.dataset.to]:[...f.querySelectorAll('input[name=to]:checked')].map(x=>x.value).slice(0,3);if(!to.length){toast('Choose at least one member');return}
   if(!S.user)S.user={email:$('#lE').value.trim(),name:$('#lN').value.trim()};if($('#lNews')?.checked)S.comms.news=true;S.leads.push({type:f.dataset.type,to});setMy();
   openModal(`<div class="kick">Enquiry sent · simulated</div><h2>Sent to ${esc(to.map(id=>L(id).name).join(', '))}</h2><p style="margin:8px 0 14px">They'll reply to you directly. Your details went only to ${to.length>1?'them':'this member'}; nothing goes to advertisers.</p><div class="rec"><span class="n">+${to.length}</span><span>Qualified lead${to.length>1?'s':''} recorded for ${to.length>1?'these members':'this member'}, shown in their monthly report.</span></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-go="my">See it in My Jamaica</button><button class="btn ghost" data-close>Keep browsing</button></div>`);return}
+ if(f.id==='magJoin'){const v=$('#mEmail').value.trim();if(!S.user)S.user={email:v,name:''};else S.user.email=v;if($('#mNews').checked){S.comms.news=true;S.comms.offers=true}S.edition=true;setMy();render(false);toast('Digital edition on its way (demo). Nothing was sent.');return}
  if(f.id==='joinInline'){S.user={email:$('#jEmail').value.trim(),name:''};S.comms.news=$('#jNews').checked;S.comms.offers=$('#jNews').checked;setMy();regStep2();return}
  if(f.id==='footNews'){const v=$('#footEmail').value.trim();if(!v){toast('Add an email to join');return}if(!S.user)S.user={email:v,name:''};S.comms.news=true;$('#footEmail').value='';toast('You\'re on the list (demo). Nothing was sent.');setMy();return}
  if(f.id==='editor')return;
 });
+document.addEventListener('toggle',e=>{if(e.target.id==='fpanel')S.fopen=e.target.open},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=link][data-go]')){e.preventDefault();go(e.target.dataset.go);return}if(e.key==='Escape')closeModal();if(curView()==='magazine'&&(e.key==='ArrowRight'||e.key==='ArrowLeft')&&$('#ov').hidden){S.page=Math.max(0,Math.min(PAGES.length-1,S.page+(e.key==='ArrowRight'?1:-1)));swap(()=>render(false))}});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 const preview=()=>{const p=$('#preview');if(!p)return;const l={id:'x',name:$('#eName').value||'Your business',line:$('#eLine').value,cat:$('#eCat').value,region:$('#eReg').value,area:RG($('#eReg').value).name,int:[],art:$('#eCat').value};
@@ -947,7 +1130,7 @@ const preview=()=>{const p=$('#preview');if(!p)return;const l={id:'x',name:$('#e
 // ---------- routing ----------
 const curView=()=>{const h=location.hash.slice(1)||'home';return h.split('-')[0]==='member'?'member':h.startsWith('itin-')?'itin':h};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const swap=fn=>{if(document.startViewTransition&&!reduce)document.startViewTransition(fn);else fn()};
+const swap=fn=>{if(document.startViewTransition&&!reduce){try{const v=document.startViewTransition(fn);v.ready.catch(()=>{});v.finished.catch(()=>{});v.updateCallbackDone.catch(()=>{})}catch(e){fn()}}else fn()};
 const go=h=>{closeModal();if(location.hash.slice(1)===h)swap(()=>render(true));else location.hash=h};
 const render=(top=true)=>{const h=location.hash.slice(1)||'home';let html;
  const y=scrollY;
@@ -956,11 +1139,13 @@ const render=(top=true)=>{const h=location.hash.slice(1)||'home';let html;
  else html=(V[h]||V.home)();
  const app=$('#app');app.innerHTML=html;if(top)app.firstElementChild?.classList.add('view-in');
  const nv=curView();$$('[data-nav]').forEach(b=>{if(b.dataset.nav===nv)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- if(nv==='members')preview();
  if(top)scrollTo(0,0);else scrollTo(0,y);
+ const ti=S.plan.d.flat().length+(S.plan.stay?1:0);if(ti&&!S.m._st){S.m.started++;S.m._st=1}if(!ti)S.m._st=0;if(CHECK.every(c=>checkDone(c[0]))&&!S.m._cp){S.m.completed++;S.m._cp=1}if(!CHECK.every(c=>checkDone(c[0])))S.m._cp=0;
  setMy();
+ if(S.consent===null&&!$('#consentbar'))document.body.insertAdjacentHTML('beforeend','<div class="consentbar" id="consentbar" role="region" aria-label="Privacy choices"><p><b>Make Our Jamaica yours?</b> We can remember your searches and the places you look at to tailor recommendations. Marketing emails are asked for separately. <span class="note">Prototype: no tracking is installed.</span></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-cons="all">Allow personalisation</button><button class="btn sm ghost" data-cons="essential">Essential only</button></div></div>');
  document.body.classList.toggle('inv',!!S.inv);let ib=$('#invbar');if(S.inv&&!ib){document.body.insertAdjacentHTML('beforeend','<button class="invbar" id="invbar" data-invtoggle>Ad inventory view · turn off</button>')}else if(!S.inv&&ib)ib.remove();
 };
+if(V.board)document.querySelector('.foot .grid>div:last-child')?.insertAdjacentHTML('beforeend','<button data-go="board" style="color:#9fb3a7">Presentation team (private build)</button>');
 addEventListener('hashchange',()=>{closeModal();swap(()=>render(true))});
 addEventListener('claude:export',e=>e.detail.setRows('#app',D.listings.map(l=>({Name:l.name,Type:C(l.cat).name,Region:RG(l.region).name,Area:l.area,Description:l.line,Placement:l.featured?'Featured (paid example)':'Free basic listing'}))));
 
